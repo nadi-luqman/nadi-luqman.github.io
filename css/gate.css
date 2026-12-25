@@ -1,6 +1,6 @@
 /* الافتتاحية وشاشات الدخول */
 body:has(#auth:not([hidden])) .art{background-image:none!important}
-#auth{--ih:50px;--lm:12px;--lb:5px;--bm:16px;--gp:18px;--st:178px;--cr:#fff4ee;--e:cubic-bezier(.65,0,.2,1);position:relative;container-type:inline-size;max-width:480px;min-height:100dvh;padding:0;overflow:hidden}
+#auth{--ih:50px;--lm:12px;--lb:5px;--bm:16px;--gp:18px;--st:178px;--cr:#fff4ee;--e:cubic-bezier(.65,0,.2,1);position:relative;container-type:inline-size;max-width:480px;min-height:100dvh;margin:0 auto;padding:0;overflow:hidden}
 @media(max-height:760px){#auth{--ih:46px;--lm:9px;--lb:3px;--bm:12px;--gp:12px;--st:148px}}@media(max-height:610px){#auth{--ih:42px;--lm:6px;--lb:1px;--bm:9px;--gp:9px;--st:138px}}
 .cur{position:absolute;inset:0 0 auto;height:var(--ch,296px);overflow:hidden;color:var(--cr);background:linear-gradient(165deg,#42806d 35%,#33695a);border-radius:0 0 34px 34px;box-shadow:0 12px 30px #0f2a2233;transition:height .8s var(--e),border-radius .8s}
 .intro .cur{height:100dvh;border-radius:0}.step .cur{height:var(--st)}
