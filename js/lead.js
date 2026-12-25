@@ -1,10 +1,10 @@
 // الإدارة: الفصول والشعب، والأعضاء والطلبات، والأدوار والإعدادات، ومتابعة المشرفين
 import { Timestamp, audit, batch, db, deleteField, get, increment, limit, list, orderBy, ref, runTransaction, clearCache, serverTimestamp, set, upd, where } from "./fb.js";
 import { ICONS } from "./icons.js";
-import { go, page } from "./nav.js";
+import { SIDE, go, page, wide } from "./nav.js";
 import { DEFAULTS, GRADES, IDK, ROLES, S, SST, STATUS, has, isStu, mgr, seeAll } from "./state.js";
 import { $, $$, actKey, addDays, appKey, buildMeets, byName, cnt, dayN, dm, dmy, esc, meetList, money, netOf, normId, phone9, stamp, stats, today, uid, waLink } from "./util.js";
-import { ask, busy, empty, fileIn, form, sw, oops, seg, sheet, stTag, tag, toast } from "./ui.js";
+import { ask, busy, empty, fileIn, form, sw, oops, seg, sheet, stTag, table, tag, toast } from "./ui.js";
 import { bindReply, msgRow, mySections, saveSchedule, schedule } from "./sec.js";
 import { compsTab } from "./comps.js";
 
@@ -13,20 +13,25 @@ export const terms = async () => (await list("terms")).sort((a, b) => b.from.loc
 const TST = { draft: ["تجهيز", "warn"], open: ["جارٍ", "ok"], closed: ["منتهٍ", ""] };
 const row = (h, ic, t, d, x = "") => `<a class="lr" href="#${h}"><span class="ic">${ICONS[ic]}</span><div class="gr"><b>${t}</b><small>${d}</small></div>${x}${ICONS.chev}</a>`;
 
-page("lead", "الإدارة", async r => {
+// كل ما يخص دور صاحب الحساب. تستعمله صفحة الإدارة في الهاتف، والقائمة الجانبية في الكمبيوتر
+export async function leadGroups(side) {
   const [n, m, mine] = await Promise.all([has("reg") || seeAll() ? list("apps", where("st", "==", "new")).then(l => l.length) : 0, seeAll() ? list("msgs", orderBy("at", "desc"), limit(40)).then(l => l.filter(x => !x.seen).length) : 0, mySections()]);
-  const t = S.term, on = k => t && t[k] !== false, multi = mine.length > 1 || seeAll();
-  const secG = s => [multi ? esc(s.name) : "شعبتي: " + esc(s.name), [row(`sec/${s.id}/meets`, "meetings", "اللقاءات والحضور", "تسجيل الحضور والمحاور والجدول"), row(`sec/${s.id}/st`, "members", "الطلاب", "السجل والملاحظات والتواصل"), row(`sec/${s.id}/tasks`, "tasks", "المهام", "إضافة المهام واعتمادها"), row(`plan/${s.term}/${s.id}`, "plan", "خطة الفصل", "القيمة والسورة لكل أسبوع"), row(`quran/${s.id}`, "notes", "متابعة الحفظ", "تسميع كل طالب ومستواه"), row(`report/${s.id}/all`, "report", "التقارير", "أسبوعي وشهري وللفصل كله"), row(`sec/${s.id}/msgs`, "announce", "رسائل الأهل", "ما وصل للمشرف"), !seeAll() && on("comps") && row(`comps/${s.term}/${s.id}`, "trophy", "المسابقات", "المعايير والتعبئة والترتيب"), !seeAll() && on("honor") && row("honor/" + s.id, "award", "لوحة الشرف", "المتميزون في الحضور والمهام")]];
-  const G = [
-    seeAll() && ["الفصل", [t ? row("term/" + t.id, "plan", esc(t.name), "الشعب والخطة والمسابقات والرسوم والتنبيهات", tag("جارٍ", "ok")) : "", row("terms", "copy", t ? "كل الفصول" : "الفصول", t ? "الفصل القادم والأرشيف" : "أنشئ الفصل وجهّز شعبه")]],
+  const t = S.term, on = k => t && t[k] !== false, multi = mine.length > 1 || seeAll(), it = (h, ic, t, d, x = "") => ({ h, ic, t, d, x });
+  const secG = s => [multi ? esc(s.name) : side ? esc(s.name) : "شعبتي: " + esc(s.name), [it(`sec/${s.id}/meets`, "meetings", "اللقاءات والحضور", "تسجيل الحضور والمحاور والجدول"), side && it("grid/" + s.id, "attendance", "جدول الحضور", ""), it(`sec/${s.id}/st`, "members", "الطلاب", "السجل والملاحظات والتواصل"), it(`sec/${s.id}/tasks`, "tasks", "المهام", "إضافة المهام واعتمادها"), it(`plan/${s.term}/${s.id}`, "plan", "خطة الفصل", "القيمة والسورة لكل أسبوع"), it(`quran/${s.id}`, "notes", "متابعة الحفظ", "تسميع كل طالب ومستواه"), it(`report/${s.id}/all`, "report", "التقارير", "أسبوعي وشهري وللفصل كله"), it(`sec/${s.id}/msgs`, "announce", "رسائل الأهل", "ما وصل للمشرف"), !seeAll() && on("comps") && it(`comps/${s.term}/${s.id}`, "trophy", "المسابقات", "المعايير والتعبئة والترتيب"), !seeAll() && on("honor") && it("honor/" + s.id, "award", "لوحة الشرف", "المتميزون في الحضور والمهام")]];
+  return [
+    seeAll() && ["الفصل", [t && it("term/" + t.id, "plan", side ? "الفصل والشعب" : esc(t.name), "الشعب والخطة والمسابقات والرسوم والتنبيهات", side ? "" : tag("جارٍ", "ok")), t && it("supatt/" + t.id, "attendance", "حضور المشرفين", "التسجيل، والمشرف البديل"), ...(side && t ? [it("plan/" + t.id, "cal", "خطة الفصل"), on("comps") && it("comps/" + t.id, "trophy", "المسابقات"), on("honor") && it("honor", "award", "لوحة الشرف"), it("sups/" + t.id, "overview", "التزام المشرفين")] : []), it("terms", "copy", t ? "كل الفصول" : "الفصول", t ? "الفصل القادم والأرشيف" : "أنشئ الفصل وجهّز شعبه")]],
     ...mine.sort(byName).map(secG),
-    mine.length && !seeAll() && ["", [row("mine", "overview", "التزامي كمشرف", "حضورك وكتابة المحاور")]],
-    ["الأعضاء", [(seeAll() || has("reg")) && row("apps", "apps", "طلبات التسجيل", "مراجعة وقبول واحتياط", n ? tag(n, "bad") : ""), (seeAll() || has("reg") || has("finance")) && row("people", "members", "الأعضاء", "الطلاب والمشرفون والإداريون"), seeAll() && row("msgs", "notes", "ملاحظات الأهل", "ما وصل للإدارة", m ? tag(m, "bad") : "")]],
-    ["المالية", [has("finance") && !seeAll() && row("fees", "fees", "الأقساط", "المطلوب والمدفوع والمتبقي"), (seeAll() || has("finance")) && row("fund", "fund", "صندوق النادي", "الوارد والصادر والرصيد")]],
-    has("media") && !mgr() && ["الإعلام", [row("ann", "ann", "الإعلانات", "لكل النادي أو لشعبة")]],
-    ["النظام", [has("admin") && row("roles", "roles", "الأدوار", "من يملك أي صلاحية"), has("admin") && row("backup", "copy", "النسخ الاحتياطي", "تنزيل نسخة كاملة أو استعادتها"), has("admin") && row("audit", "audit", "سجل العمليات", "المالية والحذف والأدوار")]],
+    mine.length && !seeAll() && ["", [it("mine", "overview", "التزامي كمشرف", "حضورك وكتابة المحاور")]],
+    ["الأعضاء", [(seeAll() || has("reg")) && it("apps", "apps", "طلبات التسجيل", "مراجعة وقبول واحتياط", n ? tag(n, "bad") : ""), (seeAll() || has("reg") || has("finance")) && it("people", "members", "الأعضاء", "الطلاب والمشرفون والإداريون"), seeAll() && it("msgs", "notes", "ملاحظات الأهل", "ما وصل للإدارة", m ? tag(m, "bad") : "")]],
+    ["المالية", [((has("finance") && !seeAll()) || (side && seeAll() && t)) && it(t ? "fees/" + t.id : "fees", "fees", "الأقساط", "المطلوب والمدفوع والمتبقي"), (seeAll() || has("finance")) && it("fund", "fund", "صندوق النادي", "الوارد والصادر والرصيد")]],
+    !side && has("media") && !mgr() && ["الإعلام", [it("ann", "ann", "الإعلانات", "لكل النادي أو لشعبة")]],
+    ["النظام", has("admin") ? [it("roles", "roles", "الأدوار", "من يملك أي صلاحية"), it("backup", "copy", "النسخ الاحتياطي", "تنزيل نسخة كاملة أو استعادتها"), it("audit", "audit", "سجل العمليات", "المالية والحذف والأدوار")] : []],
   ].filter(Boolean).map(([h, l]) => [h, l.filter(Boolean)]).filter(g => g[1].length);
-  r.innerHTML = G.map(([h, l]) => `<section class="card">${h ? `<h2 class="gh">${h}</h2>` : ""}${l.join("")}</section>`).join("") || `<div class="card">${empty("لم تُسند إليك شعبة أو صلاحية بعد.")}</div>`;
+}
+SIDE.f = leadGroups;
+page("lead", "الإدارة", async r => {
+  const G = await leadGroups();
+  r.innerHTML = G.map(([h, l]) => `<section class="card">${h ? `<h2 class="gh">${h}</h2>` : ""}${l.map(i => row(i.h, i.ic, i.t, i.d, i.x)).join("")}</section>`).join("") || `<div class="card">${empty("لم تُسند إليك شعبة أو صلاحية بعد.")}</div>`;
 });
 
 // ---------- الفصول ----------
@@ -75,7 +80,7 @@ page("term", "الفصل", async (r, [tid], ctx) => {
   r.innerHTML = `<section class="hero"><div class="hh"><div><h2>${esc(t.name)}</h2><p><bdi>${dmy(t.from)}</bdi> إلى <bdi>${dmy(t.to)}</bdi></p></div><span class="tag hgt">${TST[t.st][0]}</span></div><div class="hs"><div><b>${inS.size}</b><span>طالب</span></div><div><b>${secs.length}</b><span>شعبة</span></div><div><b><bdi>${t.fee}</bdi></b><span>الرسوم (د.أ)</span></div></div></section>
   ${ed && free.length && secs.length ? `<div class="al warn"><span style="flex:1">${cnt(free.length, "طالب", "طالبان", "طلاب", "طالباً")} بلا شعبة</span><button class="btn s" id="as">توزيع</button></div>` : ""}
   <section class="card"><div class="bt"><h2>الشعب</h2>${ed ? '<button class="btn s" id="ns">شعبة جديدة</button>' : ""}</div>${secs.length ? secs.map((s, i) => { const n = cnts[i].length, full = s.cap && n >= s.cap; return `<div class="lr"><a class="gr" style="text-decoration:none;color:inherit" href="#sec/${s.id}"><b>${esc(s.name)}</b><small>${esc(s.supNames || "بلا مشرف")}${s.grades ? "، " + esc(s.grades) : ""}</small></a>${tag(s.cap ? `${n} من ${s.cap}` : n, full ? "bad" : "ok")}${ed ? `<button class="ib flat" data-s="${s.id}" aria-label="تعديل ${esc(s.name)}">${ICONS.edit}</button>` : ""}</div>`; }).join("") : empty("أضف شعب الفصل ومشرفيها.")}</section>
-  <section class="card"><h2 class="gh">محتوى الفصل</h2>${row(`plan/${tid}`, "plan", "خطة الفصل", "القيمة والسورة لكل أسبوع")}${t.comps !== false ? row(`comps/${tid}`, "trophy", "المسابقات", "لكل النادي أو لشعبة") : ""}${t.honor !== false && t.st === "open" ? row("honor", "award", "لوحة الشرف", "المتميزون في كل شعبة") : ""}${row(`fees/${tid}`, "fees", "الأقساط", "المطلوب والمدفوع والمتبقي")}${row(`sups/${tid}`, "overview", "متابعة المشرفين", "الحضور والالتزام بالخطة")}</section>
+  <section class="card"><h2 class="gh">محتوى الفصل</h2>${row(`plan/${tid}`, "plan", "خطة الفصل", "القيمة والسورة لكل أسبوع")}${t.comps !== false ? row(`comps/${tid}`, "trophy", "المسابقات", "لكل النادي أو لشعبة") : ""}${t.honor !== false && t.st === "open" ? row("honor", "award", "لوحة الشرف", "المتميزون في كل شعبة") : ""}${row(`fees/${tid}`, "fees", "الأقساط", "المطلوب والمدفوع والمتبقي")}${t.st !== "draft" ? row(`supatt/${tid}`, "attendance", "حضور المشرفين", "التسجيل، والمشرف البديل") : ""}${row(`sups/${tid}`, "overview", "التزام المشرفين", "الحضور والمحاور وتسجيل الطلاب")}</section>
   <section class="card"><h2 class="gh">إعدادات الفصل</h2>${setR("ei", "cal", "المعلومات والمواعيد", t.hol?.length ? cnt(t.hol.length, "يوم عطلة", "يوما عطلة", "أيام عطلة", "يوم عطلة").replace("عطلة واحد", "عطلة واحد") : "لا عطل")}${setR("ef", "fund", "الرسوم والخصم", `${money(t.fee)}، ومهلة ${cnt(t.grace ?? 7, "يوم", "يومان", "أيام", "يوماً")}`)}${setR("ea", "warn", "التنبيهات", `غياب متتالٍ ${A.run}، غياب ${A.abs}، بعذر ${A.exc}، تأخر ${A.late}، مغادرة ${A.early}`)}${ed ? PARTS.map(([k, h, d]) => sw(k, t[k] !== false, h, d)).join("") : ""}${ed && t.st === "open" ? sw("reg", reg?.open !== false, "استقبال طلبات التسجيل", "إيقافه يغلق نموذج «تسجيل طالب» في صفحة الدخول") : ""}</section>
   ${mgr() && t.st === "draft" ? '<button class="btn" id="op">بدء الفصل</button><p class="mut sm">عند البدء ينتهي الفصل الجاري، وتظهر الشعب لمشرفيها وطلابها.</p>' : ""}${mgr() && t.st === "open" ? '<button class="btn soft redt" id="cl">إنهاء الفصل</button>' : ""}`;
   const staff = P.filter(p => p.type === "staff").sort(byName);
@@ -155,12 +160,13 @@ const pf = (type, p = {}) => type === "stu"
 const okPerson = v => (normId(v.nid).length < 5 ? "تأكد من رقم الوثيقة" : v.phone.replace(/\D/g, "").length < 9 ? "تأكد من رقم الهاتف" : "");
 let PT = "stu", PQ = "";
 page("people", "الأعضاء", async (r, _, ctx) => {
-  const P = (await people()).sort(byName);
-  r.innerHTML = `${seg([["stu", "الطلاب"], ["staff", "المشرفون والإداريون"]], PT)}${mgr() || (has("reg") && PT === "stu") ? `<button class="btn" id="np">${PT === "stu" ? "إضافة طالب" : "إضافة مشرف أو إداري"}</button>` : ""}<input id="q" type="search" placeholder="ابحث بالاسم أو الرقم" aria-label="بحث" value="${esc(PQ)}"><section class="card" id="l"></section>`;
-  const draw = () => { const l = P.filter(p => p.type === PT && (!PQ || p.name.includes(PQ) || p.num.includes(PQ))); $("#l", r).innerHTML = l.length ? l.map(p => `<a class="lr" href="#person/${p.num}"><div class="gr"><b>${esc(p.name)}</b><small><bdi>${p.num}</bdi>${p.grade ? "، الصف " + esc(p.grade) : ""}${p.roles?.length ? "، " + p.roles.map(x => ROLES[x]?.[0]).join("، ") : ""}</small></div>${stTag(p.status)}${ICONS.chev}</a>`).join("") : empty("لا توجد نتائج."); };
+  const [P, SL] = await Promise.all([people().then(l => l.sort(byName)), wide() && !ctx.side && S.term ? list("sections", where("term", "==", S.term.id)).catch(() => []) : []]), SN = Object.fromEntries(SL.map(s => [s.id, s.name]));
+  r.innerHTML = `${seg([["stu", "الطلاب"], ["staff", "المشرفون والإداريون"]], PT)}${mgr() || (has("reg") && PT === "stu") ? `<button class="btn" id="np">${PT === "stu" ? "إضافة طالب" : "إضافة مشرف أو إداري"}</button>` : ""}<input id="q" type="search" placeholder="ابحث بالاسم أو الرقم" aria-label="بحث" value="${esc(PQ)}"><section class="card ${wide() && !ctx.side ? "ct" : ""}" id="l"></section>`;
+  const draw = () => { const l = P.filter(p => p.type === PT && (!PQ || p.name.includes(PQ) || p.num.includes(PQ))); if (wide() && !ctx.side && l.length) return table($("#l", r), "people-" + PT, [["name", "الاسم", p => p.name], ["num", "الرقم", p => +p.num, p => `<bdi>${p.num}</bdi>`], PT === "stu" ? ["grade", "الصف", p => GRADES.indexOf(p.grade), p => esc(p.grade || "—")] : ["role", "الدور", p => (p.roles || []).map(x => ROLES[x]?.[0]).join("، ") || "مشرف"], ...(PT === "stu" ? [["sec", "الشعبة", p => SN[p.sec] || "بلا شعبة"]] : []), ["phone", "الهاتف", p => p.phone, p => `<bdi>${esc(p.phone)}</bdi>`], ["st", "الحالة", p => STATUS.indexOf(p.status), p => stTag(p.status)]], l, p => "person/" + p.num); $("#l", r).innerHTML = l.length ? l.map(p => `<a class="lr" href="#person/${p.num}"><div class="gr"><b>${esc(p.name)}</b><small><bdi>${p.num}</bdi>${p.grade ? "، الصف " + esc(p.grade) : ""}${p.roles?.length ? "، " + p.roles.map(x => ROLES[x]?.[0]).join("، ") : ""}</small></div>${stTag(p.status)}${ICONS.chev}</a>`).join("") : empty("لا توجد نتائج."); };
   draw();
   $("#q", r).oninput = e => { PQ = e.target.value.trim(); draw(); };
   $$("[data-seg]", r).forEach(b => (b.onclick = () => { PT = b.dataset.seg; ctx.again(); }));
+  if (ctx.side) $("#np", r)?.remove();
   if ($("#np", r)) $("#np", r).onclick = () => form(PT === "stu" ? "طالب جديد" : "مشرف أو إداري جديد", pf(PT), async v => { const b = okPerson(v); if (b) return toast(b, true), false; const num = await newNum(PT); await savePerson(num, PT, v); toast(`أُضيف برقم ${num}`); go("person/" + num); });
 });
 page("person", "ملف العضو", async (r, [num], ctx) => {
@@ -223,12 +229,12 @@ export async function supStats(term, P) {
   return Object.values(out);
 }
 export const supCard = o => { const b = (l, a, n) => `<div class="mt"><div class="bt"><span>${l}</span><b><bdi>${n ? Math.round((a / n) * 100) + "%" : "—"}</bdi></b></div><div class="bar"><i style="width:${n ? (a / n) * 100 : 0}%"></i></div></div>`; return `<section class="card"><h2>${esc(o.name)}</h2><p class="mut sm">${esc(o.secs.join("، "))}، ${cnt(o.n, "لقاء مضى", "لقاءان مضيا", "لقاءات مضت", "لقاءً مضى")}</p>${b("حضور المشرف", o.came, o.reg)}${b("كتابة المحاور", o.tp, o.n)}${b("تسجيل حضور الطلاب", o.done, o.n)}${o.late ? `<p class="mut sm mt">تأخر ${o.late === 1 ? "مرة" : o.late === 2 ? "مرتين" : o.late + " مرات"}</p>` : ""}</section>`; };
-page("sups", "متابعة المشرفين", async (r, [tid], ctx) => {
+page("sups", "التزام المشرفين", async (r, [tid], ctx) => {
   const T = tid ? await get("terms/" + tid) : S.term;
-  if (T) ctx.head("متابعة المشرفين", T.name);
+  if (T) ctx.head("التزام المشرفين", T.name);
   if (!T) { r.innerHTML = `<div class="card">${empty("لا يوجد فصل جارٍ.")}</div>`; return; }
   const secs = await list("sections", where("term", "==", T.id)), P = (await Promise.all([...new Set(secs.flatMap(s => s.staff || []))].map(n => get("people/" + n)))).filter(Boolean), L = await supStats(T, P);
-  r.innerHTML = `<p class="mut sm">يُسجَّل حضور المشرف من صفحة اللقاء، زر «المشرف».</p>${L.length ? L.map(supCard).join("") : `<div class="card">${empty("لم يُعيَّن مشرفون بعد.")}</div>`}`;
+  r.innerHTML = `<a class="btn soft" href="#supatt/${T.id}">${ICONS.attendance}حضور المشرفين</a>${L.length ? L.map(supCard).join("") : `<div class="card">${empty("لم يُعيَّن مشرفون بعد.")}</div>`}`;
 });
 
 page("comps", "المسابقات", async (r, [tid, sid], ctx) => { if (isStu()) return compsTab(r, ctx); const t = tid ? await get("terms/" + tid) : S.term; if (!t) return compsTab(r, ctx, null); ctx.head("المسابقات", sid ? (await get("sections/" + sid)).name : t.name); return compsTab(r, ctx, t, sid); });

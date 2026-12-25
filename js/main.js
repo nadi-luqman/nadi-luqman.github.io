@@ -12,6 +12,7 @@ import { $, $$, addDays, byName, dm, esc, today } from "./util.js";
 import { ask, busy, empty, fileIn, form, sheet, tag, toast } from "./ui.js";
 import { kd, pwBad, pwFields, rules, show } from "./auth.js";
 import "./home.js";
+import "./grid.js";
 import { mySections } from "./sec.js";
 import { supCard } from "./lead.js";
 import "./money.js";
@@ -67,7 +68,7 @@ function install() {
 }
 function tour() {
   location.hash = "home";
-  const T = [["", "أهلاً بك في نادي لقمان", "جولة قصيرة على أهم الأماكن."], ['[data-t="home"]', "الرئيسية", isStu() ? "اللقاء القادم وبرنامجه، ومهام الأسبوع، وملاحظاتكم للمشرف أو الإدارة." : "شعبتك ولقاؤها القادم، وما ينتظر منك تسجيلاً."], ['[data-t="rec"]', "سجلي", "الحضور والأقساط والمهام وملاحظات المشرف."], ['[data-t="lead"]', "الإدارة", "الفصل وشعبه وإعداداته، والأعضاء والمالية، حسب صلاحيتك."], ['[data-t="ann"]', "الإعلانات", "كل جديد في النادي وفي الشعبة."], ['[data-t="comps"]', "المسابقات", "عبّئ كل يوم قبل الإغلاق، وتابع ترتيبك."], ['[data-t="acts"]', "الأنشطة", "الرحلات والفعاليات، والتسجيل فيها."], ["#av", "حسابك", "بطاقتك، والوضع الداكن، وكلمة السر، وتسجيل الخروج."]].filter(t => !t[0] || $(t[0]));
+  const T = [["", "أهلاً بك في نادي لقمان", "جولة قصيرة على أهم الأماكن."], ['[data-t="home"]', "الرئيسية", isStu() ? "اللقاء القادم وبرنامجه، ومهام الأسبوع، وملاحظاتكم للمشرف أو الإدارة." : "شعبتك ولقاؤها القادم، وما ينتظر منك تسجيلاً."], ['[data-t="rec"]', "سجلي", "الحضور والأقساط والمهام وملاحظات المشرف."], ["#side", "القائمة", "كل الأقسام التي تخصك، بضغطة واحدة."], ['[data-t="lead"]', "الإدارة", "الفصل وشعبه وإعداداته، والأعضاء والمالية، حسب صلاحيتك."], ['[data-t="ann"]', "الإعلانات", "كل جديد في النادي وفي الشعبة."], ['[data-t="comps"]', "المسابقات", "عبّئ كل يوم قبل الإغلاق، وتابع ترتيبك."], ['[data-t="acts"]', "الأنشطة", "الرحلات والفعاليات، والتسجيل فيها."], ["#av", "حسابك", "بطاقتك، والوضع الداكن، وكلمة السر، وتسجيل الخروج."]].filter(t => !t[0] || $(t[0])?.offsetWidth);
   const w = document.createElement("div"); w.className = "tour"; let i = 0; document.body.append(w); LS.s("lq_tour_" + S.num, "1");
   const d = () => { const [q, t, b] = T[i], e = q && $(q)?.getBoundingClientRect(); w.innerHTML = `<div class="ho" style="${e ? `left:${e.left - 4}px;top:${e.top - 4}px;width:${e.width + 8}px;height:${e.height + 8}px` : "left:50%;top:40%;width:0;height:0"}"></div><div class="tb" role="dialog" aria-label="${t}" style="${e && e.top < innerHeight / 2 ? `top:${e.bottom + 20}px` : `bottom:${e ? innerHeight - e.top + 20 : innerHeight / 2 - 80}px`}"><h3>${t}</h3><p>${b}</p><div class="row"><button class="btn soft" data-q>إنهاء</button>${i < T.length - 1 ? '<button class="btn" data-n>التالي</button>' : ""}</div></div>`; $("[data-q]", w).onclick = () => w.remove(); if ($("[data-n]", w)) $("[data-n]", w).onclick = () => (i++, d()); };
   setTimeout(d, 60);

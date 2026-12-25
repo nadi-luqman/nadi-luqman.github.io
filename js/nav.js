@@ -6,6 +6,10 @@ import { ROLES, S, isStu, seeAll } from "./state.js";
 import { ask } from "./ui.js";
 import { $, $$, esc } from "./util.js";
 export const PAGES = {};
+// الكمبيوتر: قائمة جانبية بدل الشريط السفلي، وقائمة بجانب التفاصيل
+const WIDE = matchMedia("(min-width:1000px)");
+export const wide = () => WIDE.matches;
+export const SIDE = { f: null };
 export const page = (k, title, f) => (PAGES[k] = { title, f });
 export const go = h => (location.hash === "#" + h ? render() : (location.hash = h));
 // لكل صفحة رقمها في سجل التصفح: يُعرف منه الرجوع من التقدّم، ومكان التمرير الذي كانت عليه
@@ -15,7 +19,7 @@ const mark = () => { if (history.state?.n === undefined) history.replaceState({ 
 export const swap = h => history.replaceState({ n: N }, "", h);
 // الصفحة التي فوق كل صفحة، لمن فتحها من رابط مباشر
 const termId = () => S.term?.id;
-const UP = { sec: () => (seeAll() && termId() ? "term/" + termId() : "lead"), stu: a => `sec/${a[0]}/st`, meet: a => `sec/${a[0]}/meets`, person: () => "people", fee: () => (seeAll() && termId() ? "fees/" + termId() : "fees"), act: () => "acts", comp: a => (isStu() ? "comps" : !termId() || (a[0] === "all" && !seeAll()) ? "lead" : `comps/${termId()}${seeAll() ? "" : "/" + a[0]}`), term: () => "terms", comps: a => (seeAll() && a[0] ? "term/" + a[0] : "lead"), honor: () => (seeAll() && termId() ? "term/" + termId() : "lead"), me: () => "home", msg: () => "home", mine: () => "home" };
+const UP = { sec: () => (seeAll() && termId() ? "term/" + termId() : "lead"), stu: a => `sec/${a[0]}/st`, meet: a => `sec/${a[0]}/meets`, person: () => "people", fee: () => (seeAll() && termId() ? "fees/" + termId() : "fees"), act: () => "acts", comp: a => (isStu() ? "comps" : !termId() || (a[0] === "all" && !seeAll()) ? "lead" : `comps/${termId()}${seeAll() ? "" : "/" + a[0]}`), term: () => "terms", comps: a => (seeAll() && a[0] ? "term/" + a[0] : "lead"), supatt: a => (a[0] || termId() ? "term/" + (a[0] || termId()) : "lead"), sups: a => (a[0] || termId() ? "term/" + (a[0] || termId()) : "lead"), grid: a => `sec/${a[0]}/meets`, honor: () => (seeAll() && termId() ? "term/" + termId() : "lead"), me: () => "home", msg: () => "home", mine: () => "home" };
 export const upOf = (h = location.hash) => { const [k, ...a] = h.slice(1).split("/"); return UP[k]?.(a) || (isStu() ? "home" : "lead"); };
 let EV = 0;
 export const back = () => { const h = location.hash, ev = EV; if (N > 0) { history.back(); setTimeout(() => ev === EV && go(upOf(h)), 500); } else { swap("#" + upOf(h)); render(); } };
@@ -67,7 +71,7 @@ document.fonts?.ready.then(() => pill(true));
 // اتجاه الدخول: إلى تبويب تالٍ أو صفحة أعمق من اليسار، والرجوع من اليمين
 const spot = h => { const T = tabs().map(t => t[0]), i = T.indexOf(h.split("/")[0]); return i; };
 let LAST = null;
-const slide = (h, isBack) => { const a = LAST === null ? -1 : spot(LAST), b = spot(h), same = LAST === h, d = LAST === null || same ? 0 : isBack ? 1 : a >= 0 && b >= 0 ? (b > a ? -1 : 1) : b >= 0 ? 1 : -1; LAST = h; return d * 34 + "px"; };
+const slide = (h, isBack) => { const a = LAST === null ? -1 : spot(LAST), b = spot(h), same = LAST === h, d = LAST === null || same || wide() ? 0 : isBack ? 1 : a >= 0 && b >= 0 ? (b > a ? -1 : 1) : b >= 0 ? 1 : -1; LAST = h; return d * 34 + "px"; };
 // الشريط السفلي يُبنى مرة واحدة، ثم يتحرك مؤشره فقط
 export const drawTabs = () => {
   const cur = location.hash.slice(1).split("/")[0] || "home", T = tabs(), n = $("#tabs"), key = T.map(t => t[0]).join();
@@ -78,11 +82,46 @@ export const drawTabs = () => {
   dot();
 };
 // نقطة حمراء على الزر الذي فيه جديد أو مطلوب
-export const dot = () => $$("#tabs [data-t]").forEach(b => b.classList.toggle("dot", !!S.dots[b.dataset.t]));
+export const dot = () => { $$("#tabs [data-t]").forEach(b => b.classList.toggle("dot", !!S.dots[b.dataset.t])); $$("#side [data-h]").forEach(a => ($(".sd", a).hidden = !S.dots[a.dataset.h])); };
+// القائمة الجانبية: كل ما يخص دور صاحب الحساب، بضغطة واحدة
+let SG = null, SAT = 0;
+const line = i => `<a href="#${i.h}" data-h="${i.h}">${ICONS[i.ic] || ""}<span>${i.t}</span>${i.x || ""}<i class="sd" ${S.dots[i.h] ? "" : "hidden"}></i></a>`;
+export async function drawSide(force) {
+  const n = $("#side");
+  if (!wide()) return;
+  if (!SG || force || Date.now() - SAT > 60000) {
+    SAT = Date.now();
+    const it = (h, ic, t) => ({ h, ic, t }), G = await (isStu()
+      ? [["", [it("home", "home", "الرئيسية"), it("rec", "rec", "سجلي"), ...(S.term && S.term.comps !== false ? [it("comps", "trophy", "المسابقات")] : []), it("acts", "star", "الأنشطة"), it("ann", "ann", "الإعلانات"), it("msg", "notes", "ملاحظاتي للنادي"), it("me", "user", "حسابي")]]]
+      : SIDE.f(true).then(g => [["", [it("home", "home", "الرئيسية")]], ...g, ["النادي", [it("acts", "star", "الأنشطة"), it("ann", "ann", "الإعلانات")]]]).catch(() => SG || []));
+    SG = G;
+    const html = `<a class="sl" href="#home"><img src="logo.svg" alt=""><b>نادي لقمان<small>التربوي</small></b></a><nav>${G.map(([t, l]) => (t ? `<section><h2>${t}</h2>${l.map(line).join("")}</section>` : `<section>${l.map(line).join("")}</section>`)).join("")}</nav>`;
+    if (n.dataset.v !== html) { const y = $("nav", n)?.scrollTop || 0; n.dataset.v = html; n.innerHTML = html; $("nav", n).scrollTop = y; }
+  }
+  let h = location.hash.slice(1) || "home", on = null;
+  const A = $$("[data-h]", n);
+  for (let k = 0; k < 4 && !on; k++) { on = A.filter(a => h === a.dataset.h || h.startsWith(a.dataset.h + "/")).sort((x, y) => y.dataset.h.length - x.dataset.h.length)[0]; if (!on) h = upOf("#" + h); }
+  A.forEach(a => (a === on ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+  dot();
+}
+WIDE.addEventListener("change", () => S.user && render(true));
+// صفحات تُعرض وبجانبها قائمتها
+const MASTER = { person: () => "people", fee: a => "fees/" + a[0].split("_")[0], stu: a => "roster/" + a[0] };
+const calm = (k, a) => ({ head() {}, guard() {}, side: true, again: () => sideList(k, a) });
+async function sideList(k, a, el) {
+  const old = $("#main > .pl-list"), n = el || document.createElement("div"), y = old?.scrollTop || 0;
+  n.className = "pl-list"; n.dataset.k = [k, ...a].join("/");
+  await PAGES[k].f(n, a, calm(k, a));
+  if (!el && old) { old.replaceWith(n); n.scrollTop = y; markSel(); }
+  return n;
+}
+// التنقل داخل القائمة الجانبية للتفاصيل لا يضيف إلى السجل، فيعود زر الرجوع إلى الجدول
+document.addEventListener("click", e => { const a = e.target.closest?.(".pl-list a[href^='#']"); if (!a || e.ctrlKey || e.metaKey) return; e.preventDefault(); if (a.getAttribute("href") !== location.hash) { swap(a.getAttribute("href")); render(); } });
+const markSel = () => { const h = location.hash; $$("#main > .pl-list [href]").forEach(a => a.classList.toggle("sel", a.getAttribute("href") === h)); };
 let tok = 0;
 export async function render(quiet, isBack) {
   mark();
-  const [k, ...a] = decodeURIComponent(location.hash.slice(1) || "home").split("/"), P = PAGES[k] || PAGES.home, my = ++tok, m = $("#main");
+  const [k, ...a] = decodeURIComponent(location.hash.slice(1) || "home").split("/"), P = PAGES[k] || PAGES.home, my = ++tok, m = $("#main"), ms = wide() && !isStu() && MASTER[k]?.(a);
   if (!quiet) GUARD = null;
   $$(".mdl").forEach(x => x.remove());
   const root = tabs().some(t => t[0] === k) || k === "" || !PAGES[k];
@@ -94,15 +133,32 @@ export async function render(quiet, isBack) {
     if (!root) $("#bk").onclick = back;
   };
   drawTabs();
+  drawSide();
   // الصفحة القديمة تبقى حتى تجهز الجديدة، ولا يظهر الهيكل إلا إذا تأخرت
-  const slow = quiet ? 0 : setTimeout(() => { if (my === tok) { head(); m.innerHTML = '<div class="sk"></div><div class="sk"></div>'; scrollTo(0, 0); } }, m.firstChild ? 220 : 0);
+  const slow = quiet ? 0 : setTimeout(() => { if (my === tok) { head(); (ms && $(".pl-det", m) ? $(".pl-det", m) : m).innerHTML = '<div class="sk"></div><div class="sk"></div>'; if (!ms) m.className = ""; scrollTo(0, 0); } }, m.firstChild ? 220 : 0);
   try {
     const box = document.createElement("div");
     box.style.display = "contents";
+    const L0 = ms && $(".pl-list", m), same = L0 && L0.dataset.k === ms, [mk, ...ma] = (ms || "").split("/");
+    const side = ms && (!same || quiet) ? sideList(mk, ma, document.createElement("div")).catch(() => null) : null;
     await P.f(box, a, { head: (t, s) => { H = [t, s]; if (box.isConnected && my === tok) head(); }, again: () => render(true), guard: f => (GUARD = f) });
     clearTimeout(slow);
     if (my !== tok) return;
-    const y = scrollY; head(); m.replaceChildren(box);
+    const y = scrollY, LS = side && (await side);
+    if (my !== tok) return;
+    head(); m.dataset.p = k;
+    if (ms && (same || LS)) {
+      const d = document.createElement("div"), ly = L0?.scrollTop || 0; d.className = "pl-det"; d.append(...box.childNodes); box.isSplit = d;
+      m.className = "split";
+      if (same && !LS) $(".pl-det", m).replaceWith(d); else m.replaceChildren(LS, d);
+      if (same) $(".pl-list", m).scrollTop = ly;
+      markSel();
+      if (!same) $(".pl-list .sel", m)?.scrollIntoView({ block: "nearest" });
+      if (!quiet) d.classList.add("in");
+      scrollTo(0, quiet ? y : 0); LASTY = scrollY; LAST = location.hash.slice(1);
+      return;
+    }
+    m.className = ""; m.replaceChildren(box);
     scrollTo(0, quiet ? y : isBack ? SCR[N] || 0 : 0); LASTY = scrollY;
     if (!quiet) { m.style.setProperty("--dx", slide(location.hash.slice(1) || "home", isBack)); m.classList.remove("in"); void m.offsetWidth; m.classList.add("in"); }
   } catch (e) {

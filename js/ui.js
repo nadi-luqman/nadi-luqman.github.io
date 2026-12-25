@@ -75,3 +75,16 @@ export const empty = (t, b = "") => `<div class="empty"><i aria-hidden="true"></
 export const seg = (items, on, attr = "data-seg") => `<div class="seg" role="tablist">${items.map(([k, l]) => `<button role="tab" ${attr}="${k}" aria-selected="${k === on}">${esc(l)}</button>`).join("")}</div>`;
 export const tag = (t, c = "") => `<span class="tag ${c}">${esc(t)}</span>`;
 export const stTag = s => tag(s, s === "منسحب" ? "bad" : s === "منقطع" || s === "احتياط" ? "warn" : "ok");
+
+// جدول الكمبيوتر: cols = [المفتاح، العنوان، قيمة الترتيب، العرض]. الضغط على العنوان يرتّب، وعلى الصف يفتحه
+const SORT = {};
+export function table(el, id, cols, rows, href) {
+  const draw = () => {
+    const [k, d] = SORT[id] || [cols[0][0], 1], c = cols.find(x => x[0] === k) || cols[0], v = r => c[2](r) ?? "";
+    const L = rows.slice().sort((a, b) => d * (typeof v(a) === "number" && typeof v(b) === "number" ? v(a) - v(b) : String(v(a)).localeCompare(String(v(b)), "ar")));
+    el.innerHTML = `<div class="tw"><table class="tbl"><thead><tr>${cols.map(x => `<th aria-sort="${x[0] === k ? (d > 0 ? "ascending" : "descending") : "none"}"><button data-k="${x[0]}">${x[1]}</button></th>`).join("")}</tr></thead><tbody>${L.map(r => `<tr data-h="${esc(href(r))}">${cols.map((x, i) => `<td>${i ? (x[3] || (q => esc(x[2](q))))(r) : `<a href="#${esc(href(r))}">${(x[3] || (q => esc(x[2](q))))(r)}</a>`}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+    $$("[data-k]", el).forEach(b => (b.onclick = () => { SORT[id] = [b.dataset.k, b.dataset.k === k ? -d : 1]; draw(); $(`[data-k="${b.dataset.k}"]`, el).focus(); }));
+    $$("tr[data-h]", el).forEach(t => (t.onclick = e => { if (!e.target.closest("a,button")) location.hash = t.dataset.h; }));
+  };
+  draw();
+}

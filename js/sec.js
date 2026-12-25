@@ -1,10 +1,10 @@
 // الشعبة: اللقاءات والمحاور والحضور والمهام والطلاب والرسائل
 import { audit, batch, deleteField, get, list, orderBy, limit, serverTimestamp, set, upd, where, del, add } from "./fb.js";
 import { ICONS } from "./icons.js";
-import { go, page, swap } from "./nav.js";
+import { go, page, swap, wide } from "./nav.js";
 import { CAME, DAYS, KIND, S, SST, ST, mgr, seeAll } from "./state.js";
 import { $, $$, D, addDays, alertsOf, buildMeets, byName, cnt, dayN, dm, esc, hm, inDays, meetList, mins, nextMeet, span, stamp, stats, toHM, today, uid, waLink } from "./util.js";
-import { ask, busy, check, empty, field, form, oops, seg, sheet, tag, toast, vals } from "./ui.js";
+import { ask, busy, check, empty, field, form, oops, seg, sheet, table, tag, toast, vals } from "./ui.js";
 import { dayBox, heroTop, recCard, taskList } from "./student.js";
 import { planOf, qForm, quranCard, weekOf, weekPlan } from "./plan.js";
 
@@ -36,7 +36,7 @@ page("sec", "الشعبة", async (r, [sid, tab = "meets"], ctx) => {
     const t = today(), up = L.meets.filter(m => m.d >= t), past = L.meets.filter(m => m.d < t).reverse(), miss = undone(L);
     b.innerHTML = `${miss.length && can(sec) ? `<div class="al warn">${ICONS.warn}<span>${cnt(miss.length, "لقاء", "لقاءان", "لقاءات", "لقاءً")} بلا تسجيل حضور</span></div>` : ""}
     ${can(sec) ? `<div class="row" style="margin:0"><button class="btn" id="add">إضافة لقاء</button>${isSup(sec) ? '<button class="btn soft" id="sch">جدول الدوام</button>' : ""}</div>` : ""}
-    <section class="card"><h2>القادمة</h2>${up.length ? up.slice(0, 6).map(m => meetRow(sid, m)).join("") + (up.length > 6 ? `<details><summary class="link" style="padding-top:10px">${up.length - 6} لقاءات أخرى</summary>${up.slice(6).map(m => meetRow(sid, m)).join("")}</details>` : "") : empty(sec.days?.length ? "لا لقاءات قادمة في هذا الفصل." : "حدّد جدول الدوام لتظهر اللقاءات.")}</section>
+    ${wide() && past.length ? `<a class="btn soft" href="#grid/${sid}">${ICONS.attendance}جدول حضور الشعبة كلها</a>` : ""}<section class="card"><h2>القادمة</h2>${up.length ? up.slice(0, 6).map(m => meetRow(sid, m)).join("") + (up.length > 6 ? `<details><summary class="link" style="padding-top:10px">${up.length - 6} لقاءات أخرى</summary>${up.slice(6).map(m => meetRow(sid, m)).join("")}</details>` : "") : empty(sec.days?.length ? "لا لقاءات قادمة في هذا الفصل." : "حدّد جدول الدوام لتظهر اللقاءات.")}</section>
     ${past.length ? `<section class="card"><h2>السابقة</h2>${past.map(m => meetRow(sid, m)).join("")}</section>` : ""}`;
     if ($("#add", b)) $("#add", b).onclick = () => form("لقاء إضافي", [{ k: "d", l: "التاريخ", t: "date", req: 1, v: t }, { k: "k", l: "النوع", t: "sel", req: 1, o: Object.entries(KIND) }, { k: "f", l: "من", t: "time", req: 1, v: "10:00", half: 1 }, { k: "t", l: "إلى", t: "time", req: 1, v: "11:00", half: 1 }], async v => {
       if (v.t <= v.f) return toast("وقت النهاية يجب أن يكون بعد البداية", true), false;
@@ -47,7 +47,8 @@ page("sec", "الشعبة", async (r, [sid, tab = "meets"], ctx) => {
   }
   if (tab === "st") {
     const R = await roster(sid);
-    b.innerHTML = R.length ? `<section class="card">${R.map(s => { const o = stats(s, L.meets), a = alertsOf(o); return `<a class="lr" href="#stu/${sid}/${s.num}"><div class="gr"><b>${esc(s.name)}</b><small>${esc(s.grade ? "الصف " + s.grade : "")}${o.n ? `${s.grade ? "، " : ""}حضر ${o.came} من ${o.n}` : ""}</small></div>${a.length ? tag(cnt(a.length, "تنبيه", "تنبيهان", "تنبيهات", "تنبيهاً"), a[0][0]) : ""}${ICONS.chev}</a>`; }).join("")}</section>` : `<div class="card">${empty("لا يوجد طلاب في الشعبة بعد.")}</div>`;
+    if (wide() && R.length) { b.innerHTML = `<section class="card ct" id="rt"></section>`; table($("#rt", b), "roster", [["name", "الاسم", x => x.name], ["grade", "الصف", x => x.grade || "—"], ["came", "الحضور", x => x.o.pct ?? 2, x => (x.o.n ? `${x.o.came} من ${x.o.n}` : "—")], ["late", "التأخر", x => x.o.late], ["q", "التسميع", x => Object.keys(x.q || {}).length], ["phone", "الهاتف", x => x.phone, x => `<bdi>${esc(x.phone || "—")}</bdi>`], ["al", "التنبيهات", x => x.a.length, x => (x.a.length ? x.a.map(y => tag(y[1], y[0])).join(" ") : "—")]], R.map(x => { const o = stats(x, L.meets); return { ...x, o, a: alertsOf(o) }; }), x => `stu/${sid}/${x.num}`); }
+    else b.innerHTML = R.length ? `<section class="card">${R.map(s => { const o = stats(s, L.meets), a = alertsOf(o); return `<a class="lr" href="#stu/${sid}/${s.num}"><div class="gr"><b>${esc(s.name)}</b><small>${esc(s.grade ? "الصف " + s.grade : "")}${o.n ? `${s.grade ? "، " : ""}حضر ${o.came} من ${o.n}` : ""}</small></div>${a.length ? tag(cnt(a.length, "تنبيه", "تنبيهان", "تنبيهات", "تنبيهاً"), a[0][0]) : ""}${ICONS.chev}</a>`; }).join("")}</section>` : `<div class="card">${empty("لا يوجد طلاب في الشعبة بعد.")}</div>`;
   }
   if (tab === "tasks") {
     const [R, tk] = await Promise.all([roster(sid), get(`sections/${sid}/x/tasks`)]), T = taskList(tk).reverse();
@@ -104,6 +105,13 @@ export function schedule(L, after) {
 export const saveSchedule = (sid, term, sec, old, extra) => batch([...(extra ? [["upd", "sections/" + sid, extra]] : []), ["set", `sections/${sid}/x/meets`, { m: buildMeets(term, sec, old || {}, today() > term.from ? today() : term.from) }]]);
 
 // صفحة اللقاء: المحاور بتفريغها الزمني، ثم الحضور
+// قائمة الشعبة بجانب ملف الطالب، في الكمبيوتر
+page("roster", "الطلاب", async (r, [sid]) => { const L = await loadSec(sid), R = await roster(sid); r.innerHTML = `<section class="card"><h2 class="gh">${esc(L.sec.name)}</h2>${R.map(s => { const o = stats(s, L.meets), a = alertsOf(o); return `<a class="lr" href="#stu/${sid}/${s.num}"><div class="gr"><b>${esc(s.name)}</b><small>${o.n ? `حضر ${o.came} من ${o.n}` : "لا سجل بعد"}</small></div>${a.length ? tag(a.length, a[0][0]) : ""}</a>`; }).join("")}</section>`; });
+// مشرف بديل للقاء واحد: يدخل الشعبة يوم اللقاء واليوم الذي يليه فقط
+export async function subForm(sec, m, after) {
+  const P = (await list("people", where("type", "==", "staff"))).sort(byName), sub = sec.sub?.mid === m.id ? sec.sub.num : "";
+  form(`مشرف بديل، ${dayN(m.d)} ${dm(m.d)}`, [{ k: "sub", l: esc(sec.name), t: "sel", req: 0, opt: false, v: sub, o: [["", "بلا بديل"], ...P.filter(p => !(sec.staff || []).includes(p.num)).map(p => [p.num, p.name])], h: "يدخل البديل إلى الشعبة يوم اللقاء واليوم الذي يليه فقط." }], async v => { const a = new Date(m.d + "T00:00").getTime(); await upd("sections/" + sec.id, { sub: v.sub ? { num: v.sub, a, z: a + 2 * 864e5, mid: m.id } : { num: "" } }); toast(v.sub ? "حُدّد المشرف البديل" : "أُلغي البديل"); after?.(); });
+}
 page("meet", "اللقاء", async (r, [sid, mid, tab], ctx) => {
   const L = await loadSec(sid), m = L.meets.find(x => x.id === mid), { sec } = L;
   if (!m) { r.innerHTML = `<div class="card">${empty("لم يعد هذا اللقاء موجوداً.")}</div>`; return; }
