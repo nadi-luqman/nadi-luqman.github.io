@@ -139,6 +139,7 @@ export function show(k = "login") {
   if (first) { G().hidden = false; $("#app").hidden = true; G().className = ""; shell(); }
   if (k !== v || first) val = {};
   v = k; i = 0; draw(); scrollTo(0, 0);
+  if (k === "app") get("settings/reg").then(s => { if (s?.open === false && v === "app") { title("التسجيل مغلق", "تسجيل طالب جديد"); $(".gc").innerHTML = '<div class="gd"><h2>التسجيل مغلق الآن</h2><p>لا يستقبل النادي طلبات جديدة حالياً. من سجّل سابقاً يتابع طلبه من «متابعة الطلب».</p><button class="btn" data-v="login">العودة إلى الدخول</button></div>'; } }).catch(() => {});
   if (first) { document.fonts?.ready.then(fit); if (LS.g("lq_seen")) quick(); else { LS.s("lq_seen"); play(); } }
 }
 

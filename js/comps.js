@@ -2,7 +2,7 @@
 import { audit, batch, db, get, list, newRef, ref, runTransaction, serverTimestamp, where } from "./fb.js";
 import { DAY, PERIODS, PLAY_STATUS, answered, annOf, critMax, critPts, critsOn, dayMax, dayPts, dnNow, dnOf, hm, isoOf, lastAnn, lastClosed, openDay, parseA, peopleOf, publish, spanOf, standings, verAt, wdOf, winOf } from "./comp-core.js";
 import { ICONS } from "./icons.js";
-import { go, page, swap } from "./nav.js";
+import { dot, go, page, swap, upOf } from "./nav.js";
 import { DAYS, S, isStu, mgr, seeAll } from "./state.js";
 import { $, $$, byName, cnt, en, esc, hm as h12, stamp, waLink } from "./util.js";
 import { ask, busy, empty, oops, seg, sheet, sw, tag, toast } from "./ui.js";
@@ -110,6 +110,17 @@ async function rowOf(c) {
   if (od == null) return act(c, "أُغلقت تعبئة اليوم", "off", f.a ? "عرض" : "", "/fill");
   return n >= L.length ? act(c, `اكتملت تعبئة اليوم${c.rk?.pts ? "، " + ptsT(dayPts(c, dn, f.a, f.r)) : ""}`, "ok", "تعديل", "/fill") : act(c, `${n ? `أكملت ${n} من ${L.length}` : "لم تبدأ بعد"}، تُغلق ${T(c.cl)}`, "", n ? "أكمل" : "عبّئ", "/fill");
 }
+// النقطة الحمراء: تعبئة مفتوحة الآن ولم تكتمل
+export async function compsDot() {
+  const L = await studentComps().catch(() => []), w = await Promise.all(L.map(async c => { const d = c.me === "in" && !c.done ? openDay(c) : null; if (d == null) return false; const K = critsOn(c, d).filter(k => k.k !== "adm"), f = await fillOf(c, d); return K.some(k => !answered(k, f.a?.[k.i])); }));
+  S.dots.comps = w.some(Boolean); dot();
+}
+// رئيسية الطاقم: ما يجري الآن في مسابقاتهم، ومتى يُعلن الترتيب
+export async function staffHomeComps(secs, all) {
+  if (!S.term || !compsOn(S.term)) return "";
+  const L = (await staffComps(secs, all)).filter(c => c.st === "live" && !c.done && phase(c) !== "soon" && (c.b !== "all" || mgr()));
+  return L.length ? `<section class="card"><h2>المسابقات</h2>${L.map(c => { const lc = lastClosed(c), over = phase(c) === "over", t = over ? "انتهت التعبئة. راجع التقييم ثم أعلن النتائج" : lc >= c.fd && lc > lastAnn(c) ? `يُعلن ترتيب ${dayT(lc)} الساعة ${T(c.an)}` : openDay(c) != null ? `التعبئة مفتوحة حتى ${T(c.cl)}` : `تُفتح التعبئة ${T(c.o)}`; return `<a class="lr" href="#comp/${c.b}/${c.id}${over ? "" : "/day"}"><span class="ic">${ICONS.trophy}</span><div class="gr"><b>${esc(c.name)}</b><small>${c.b === "all" || secs.length > 1 ? esc(c.sn) + "، " : ""}${t}</small></div>${over ? tag("بانتظارك", "warn") : ""}${ICONS.chev}</a>`; }).join("")}</section>` : "";
+}
 // بطاقة في رئيسية الطالب: سطر لكل مسابقة
 export async function homeComps() { const h = (await Promise.all((await studentComps()).filter(c => c.home !== false).map(c => rowOf(c).catch(() => "")))).filter(Boolean); return h.length ? `<section class="card"><h2>المسابقات</h2>${h.join("")}</section>` : ""; }
 const cardOf = (c, extra = "") => `<a class="lr" href="#comp/${c.b}/${c.id}"><span class="ic">${ICONS.trophy}</span><div class="gr"><b>${esc(c.name)}</b><small>${c.sn ? esc(c.sn) + "، " : ""}${phT(c)}</small></div>${extra || tag(...PH[phase(c)])}${ICONS.chev}</a>`;
@@ -121,7 +132,7 @@ export async function compsTab(b, ctx, term = S.term, only) {
     b.innerHTML = g("الحالية", now) + g("السابقة", old) || `<div class="card">${empty("لا توجد مسابقات الآن.")}</div>`;
     return;
   }
-  const secs = (mgr() || seeAll() ? await list("sections", where("term", "==", term.id)) : await mySections()).sort(byName), L = (await staffComps(secs, true, term)).filter(c => !only || c.b === only), to = [...(mgr() ? [["all", "كل النادي"]] : []), ...secs.filter(can).map(s => [s.id, s.name])].filter(x => !only || x[0] === only);
+  const secs = (mgr() || seeAll() ? await list("sections", where("term", "==", term.id)) : await mySections()).sort(byName), L = (await staffComps(secs, true, term)).filter(c => !only || c.b === only || (c.b === "all" && !mgr())), to = [...(mgr() ? [["all", "كل النادي"]] : []), ...secs.filter(can).map(s => [s.id, s.name])].filter(x => !only || x[0] === only);
   const g = (t, l) => (l.length ? `<section class="card"><h2>${t}</h2>${l.map(c => cardOf(c)).join("")}</section>` : "");
   b.innerHTML = `${to.length && term.st !== "closed" ? '<button class="btn" id="n">مسابقة جديدة</button>' : ""}${g("الحالية", L.filter(c => c.st === "live" && !c.done))}${g("المسودات", L.filter(c => c.st === "draft"))}${g("السابقة", L.filter(c => c.done))}${L.length ? "" : `<div class="card">${empty("لا توجد مسابقات بعد.")}</div>`}`;
   if ($("#n", b)) $("#n", b).onclick = () => { NEW = { to, L, term }; go("comp/new"); };
@@ -130,7 +141,7 @@ let NEW = null;
 
 // ---------- صفحات المسابقة ----------
 page("comp", "المسابقة", async (r, [b, id, v = "", x, y], ctx) => {
-  if (b === "new") return NEW ? infoPage(r, null, ctx) : go("club/comps");
+  if (b === "new") return NEW ? infoPage(r, null, ctx) : go(upOf());
   const c = await load(b, id);
   if (!c) { r.innerHTML = `<div class="card">${empty("هذه المسابقة غير متاحة الآن.")}</div>`; return; }
   if (isStu()) {
@@ -206,7 +217,7 @@ async function fillPage(r, c, ctx) {
   fillForm($("#f", r), c, dn, st, { ro, on: (p, ch) => { $("#p", r).textContent = pts ? ptsT(p) : c.name; if (ch) dirty = true; lab(); } });
   if (ro) return;
   const here = location.hash; DIRTY = () => dirty && location.hash === here; ctx.guard(() => dirty);
-  s.onclick = () => busy(s, async () => { document.activeElement?.blur(); await saveFill(c, dn, st.a); f.a = { ...st.a }; dirty = false; toast("حُفظت تعبئة اليوم. يمكنك التعديل حتى وقت الإغلاق"); }).then(lab);
+  s.onclick = () => busy(s, async () => { document.activeElement?.blur(); await saveFill(c, dn, st.a); f.a = { ...st.a }; dirty = false; compsDot(); toast("حُفظت تعبئة اليوم. يمكنك التعديل حتى وقت الإغلاق"); }).then(lab);
   const end = winOf(c, dn).b, p2 = n => String(n).padStart(2, "0"), tick = () => { const l = Math.floor((end - Date.now()) / 1000), e = $("#t", r); if (location.hash !== here) return clearInterval(CLK); if (l <= 0) { clearInterval(CLK); toast("أُغلقت التعبئة لهذا اليوم"); dirty = false; return ctx.again(); } const h = Math.floor(l / 3600); if (e) e.innerHTML = `<bdi>${h ? `${h}:${p2(Math.floor((l % 3600) / 60))}` : `${Math.floor(l / 60)}:${p2(l % 60)}`}</bdi>`; };
   tick(); CLK = setInterval(tick, 1000);
 }
@@ -245,7 +256,7 @@ async function managePage(r, c, ctx) {
   if ($("#pub", r)) $("#pub", r).onclick = async e => { const b = e.currentTarget; if (!K.length) return toast("أضف معياراً واحداً على الأقل قبل النشر", true); if (c.fd < dnNow()) return toast("تاريخ البداية مضى. عدّله من «المعلومات والمواعيد»", true); if (await ask("بعد النشر تظهر المسابقة لكل المشاركين. هل تنشرها؟", "نشر", false)) busy(b, async () => { await save(c, { st: "live", show: true }, "نشر المسابقة"); await save(c, { cnt: (await peopleIn(c)).people.length }); toast("نُشرت المسابقة"); ctx.again(); }); };
   if ($("#ann", r)) $("#ann", r).onclick = async e => { const b = e.currentTarget; if (await ask("ستظهر النتائج النهائية لكل المشاركين. ما لم تقيّمه بعد نقاطه صفر. هل تعلنها؟", "إعلان النتائج", false)) busy(b, async () => { await save(c, { done: true, doneAt: Date.now() }, "إعلان النتائج"); await sync(c, { force: true }); toast("أُعلنت النتائج"); ctx.again(); }); };
   if ($("#un", r)) $("#un", r).onclick = async e => { const b = e.currentTarget; if (await ask("تختفي النتائج النهائية عن الطلاب حتى تعلنها من جديد. هل تتابع؟", "إلغاء الإعلان")) busy(b, async () => { await save(c, { done: false, doneAt: 0 }, "إلغاء إعلان النتائج"); await sync(c, { force: true }); ctx.again(); }); };
-  $("#del", r).onclick = async e => { const b = e.currentTarget; if (!(await ask(`حذف «${c.name}» مع كل إجاباتها ونقاطها نهائياً؟ لا يمكن التراجع.`, "حذف"))) return; busy(b, async () => { await save(c, { st: "del" }); const ops = []; for (const k of ["fills", "rates", "flags", "joins", "rank", "mine", "pts", "priv", "log"]) (await list(P(c, k))).forEach(d => ops.push(["del", P(c, k, d.id)])); await batch(ops); await batch([["del", P(c)]]); audit("حذف مسابقة " + c.name); toast("حُذفت المسابقة"); go("club/comps"); }); };
+  $("#del", r).onclick = async e => { const b = e.currentTarget; if (!(await ask(`حذف «${c.name}» مع كل إجاباتها ونقاطها نهائياً؟ لا يمكن التراجع.`, "حذف"))) return; busy(b, async () => { await save(c, { st: "del" }); const ops = []; for (const k of ["fills", "rates", "flags", "joins", "rank", "mine", "pts", "priv", "log"]) (await list(P(c, k))).forEach(d => ops.push(["del", P(c, k, d.id)])); await batch(ops); await batch([["del", P(c)]]); audit("حذف مسابقة " + c.name); toast("حُذفت المسابقة"); go(upOf()); }); };
 }
 async function infoPage(r, c, ctx) {
   const nw = !c, t = nw ? NEW.term : await get("terms/" + c.term), lock = c && c.st === "live" && dnNow() >= c.fd, d0 = Math.max(dnNow() + 1, dnOf(t.from)), v = c || { name: "", fd: d0, td: Math.min(d0 + 29, Math.max(d0, dnOf(t.to))), o: 1080, cl: 1410, an: 480, join: "auto", showPts: true };

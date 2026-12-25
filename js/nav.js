@@ -2,7 +2,7 @@
 import { ICONS } from "./icons.js";
 import { signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { auth } from "./fb.js";
-import { ROLES, S, isStu } from "./state.js";
+import { ROLES, S, isStu, seeAll } from "./state.js";
 import { ask } from "./ui.js";
 import { $, $$, esc } from "./util.js";
 export const PAGES = {};
@@ -13,9 +13,12 @@ let N = history.state?.n || 0, GUARD = null, SKIP = 0;
 const SCR = {};
 const mark = () => { if (history.state?.n === undefined) history.replaceState({ n: N }, ""); else N = history.state.n; };
 export const swap = h => history.replaceState({ n: N }, "", h);
-const PARENT = { sec: "lead", stu: "lead", meet: "lead", person: "people", fee: "fees", act: "club/acts", comp: "club/comps", term: "terms", comps: "lead" };
+// الصفحة التي فوق كل صفحة، لمن فتحها من رابط مباشر
+const termId = () => S.term?.id;
+const UP = { sec: () => (seeAll() && termId() ? "term/" + termId() : "lead"), stu: a => `sec/${a[0]}/st`, meet: a => `sec/${a[0]}/meets`, person: () => "people", fee: () => (seeAll() && termId() ? "fees/" + termId() : "fees"), act: () => "acts", comp: a => (isStu() ? "comps" : !termId() || (a[0] === "all" && !seeAll()) ? "lead" : `comps/${termId()}${seeAll() ? "" : "/" + a[0]}`), term: () => "terms", comps: a => (seeAll() && a[0] ? "term/" + a[0] : "lead"), honor: () => (seeAll() && termId() ? "term/" + termId() : "lead"), me: () => "home", msg: () => "home", mine: () => "home" };
+export const upOf = (h = location.hash) => { const [k, ...a] = h.slice(1).split("/"); return UP[k]?.(a) || (isStu() ? "home" : "lead"); };
 let EV = 0;
-export const back = () => { const h = location.hash, ev = EV; if (N > 0) { history.back(); setTimeout(() => ev === EV && go(PARENT[h.slice(1).split("/")[0]] || (isStu() ? "home" : "lead")), 500); } else { const p = PARENT[h.slice(1).split("/")[0]] || (h.startsWith("#me") || isStu() ? "home" : "lead"); swap("#" + p); render(); } };
+export const back = () => { const h = location.hash, ev = EV; if (N > 0) { history.back(); setTimeout(() => ev === EV && go(upOf(h)), 500); } else { swap("#" + upOf(h)); render(); } };
 export function onHash() {
   EV++;
   if (SKIP) { SKIP--; mark(); return; }
@@ -32,7 +35,7 @@ export function onHash() {
 }
 let LASTY = 0;
 addEventListener("scroll", () => (LASTY = scrollY), { passive: true });
-const tabs = () => [["home", "الرئيسية", "home"], ...(isStu() ? [["rec", "سجلي", "rec"]] : []), ["club", "الأنشطة", "award"], ["ann", "الإعلانات", "ann"], ...(isStu() ? [] : [["lead", "الإدارة", "lead"]])];
+const tabs = () => [["home", "الرئيسية", "home"], ...(isStu() ? [["rec", "سجلي", "rec"], ...(S.term && S.term.comps !== false ? [["comps", "المسابقات", "trophy"]] : [])] : []), ["acts", "الأنشطة", "star"], ["ann", "الإعلانات", "ann"], ...(isStu() ? [] : [["lead", "الإدارة", "lead"]])];
 export const initial = () => (S.me?.name || "").trim()[0] || "ل";
 const mode = () => document.documentElement.dataset.m || "auto";
 export const setMode = m => { m === "auto" ? delete document.documentElement.dataset.m : (document.documentElement.dataset.m = m); try { localStorage.setItem("lq_mode", m); } catch {} };
@@ -51,13 +54,14 @@ document.addEventListener("keydown", e => e.key === "Escape" && closeUM());
 // الشريط السفلي يُبنى مرة واحدة، ثم يتحرك مؤشره فقط
 export const drawTabs = () => {
   const cur = location.hash.slice(1).split("/")[0] || "home", T = tabs(), n = $("#tabs"), key = T.map(t => t[0]).join();
-  const on = T.some(t => t[0] === cur) ? cur : cur === "act" || (cur === "comp" && isStu()) ? "club" : cur === "me" ? "home" : isStu() ? "rec" : "lead";
+  const on = T.some(t => t[0] === cur) ? cur : cur === "act" ? "acts" : cur === "comp" && isStu() ? "comps" : ["me", "msg", "mine"].includes(cur) ? "home" : isStu() ? "rec" : "lead";
   if (n.dataset.k !== key) { n.dataset.k = key; n.style.setProperty("--n", T.length); n.innerHTML = '<span class="pl" aria-hidden="true"></span>' + T.map(([k, l, i]) => `<button data-t="${k}">${ICONS[i]}<span>${l}</span></button>`).join(""); $$("[data-t]", n).forEach(b => (b.onclick = () => go(b.dataset.t))); }
   n.style.setProperty("--i", Math.max(0, T.findIndex(t => t[0] === on)));
   $$("[data-t]", n).forEach(b => { b.toggleAttribute("aria-current", b.dataset.t === on); if (b.dataset.t === on) b.setAttribute("aria-current", "page"); });
   dot();
 };
-export const dot = () => { const b = $('#tabs [data-t="ann"]'); if (b) b.classList.toggle("dot", !!S.newAnn); };
+// نقطة حمراء على الزر الذي فيه جديد أو مطلوب
+export const dot = () => $$("#tabs [data-t]").forEach(b => b.classList.toggle("dot", !!S.dots[b.dataset.t]));
 let tok = 0;
 export async function render(quiet, isBack) {
   mark();

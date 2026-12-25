@@ -68,15 +68,19 @@ page("sec", "الشعبة", async (r, [sid, tab = "meets"], ctx) => {
   }
   if (tab === "more") {
     const row = (h, ic, t, d) => `<a class="lr" href="#${h}"><span class="ic">${ICONS[ic]}</span><div class="gr"><b>${t}</b><small>${d}</small></div>${ICONS.chev}</a>`;
-    b.innerHTML = `<section class="card">${row(`plan/${sec.term}/${sid}`, "plan", "خطة الفصل", "القيمة والسورة لكل أسبوع")}${row(`quran/${sid}`, "notes", "متابعة الحفظ", "تسميع كل طالب ومستواه")}${row(`report/${sid}/all`, "report", "التقارير", "أسبوعي وشهري وللفصل كله")}${term?.honor !== false ? row("club/honor", "award", "لوحة الشرف", "المتميزون في الحضور والمهام") : ""}${term?.comps !== false ? row(`comps/${sec.term}/${sid}`, "trophy", "المسابقات", "المعايير والتعبئة والترتيب") : ""}</section>`;
+    b.innerHTML = `<section class="card">${row(`plan/${sec.term}/${sid}`, "plan", "خطة الفصل", "القيمة والسورة لكل أسبوع")}${row(`quran/${sid}`, "notes", "متابعة الحفظ", "تسميع كل طالب ومستواه")}${row(`report/${sid}/all`, "report", "التقارير", "أسبوعي وشهري وللفصل كله")}${term?.honor !== false ? row("honor/" + sid, "award", "لوحة الشرف", "المتميزون في الحضور والمهام") : ""}${term?.comps !== false ? row(`comps/${sec.term}/${sid}`, "trophy", "المسابقات", "المعايير والتعبئة والترتيب") : ""}</section>`;
   }
   if (tab === "msgs") {
     const M = await list(`sections/${sid}/msgs`, orderBy("at", "desc"), limit(60));
-    b.innerHTML = M.length ? `<section class="card"><ul class="ls">${M.map(msgRow).join("")}</ul></section>` : `<div class="card">${empty("لا توجد رسائل من الأهل.")}</div>`;
+    b.innerHTML = M.length ? `<section class="card"><ul class="ls">${M.map(m => msgRow(m, can(sec))).join("")}</ul></section>` : `<div class="card">${empty("لا توجد رسائل من الأهل.")}</div>`;
+    bindReply(b, M, `sections/${sid}/msgs`, ctx);
     if (can(sec)) M.filter(m => !m.seen).forEach(m => upd(`sections/${sid}/msgs/${m.id}`, { seen: true }).catch(() => {}));
   }
 });
-export const msgRow = m => `<li><div class="gr"><b class="b">أهل ${esc(m.name)}</b>${m.seen ? "" : " " + tag("جديدة", "ok")}<div style="white-space:pre-line">${esc(m.t)}</div><small>${stamp(m.at)}</small></div></li>`;
+export const reply = m => (m.re ? `<div class="rep"><b>${esc(m.reBy || "النادي")}</b><div>${esc(m.re)}</div></div>` : "");
+// رد قصير على ملاحظة الأهل، يظهر لهم في «ملاحظاتي»
+export const bindReply = (r, M, path, ctx) => $$("[data-re]", r).forEach(b => (b.onclick = () => { const m = M.find(x => x.id === b.dataset.re); form("رد على أهل " + m.name.split(" ")[0], [{ k: "re", l: "الرد", t: "area", req: 1, rows: 4, max: 600, v: m.re }], async v => { await upd(`${path}/${m.id}`, { re: v.re, reBy: S.me.name, reAt: serverTimestamp(), seen: true }); toast("أُرسل الرد"); ctx.again(); }, { ok: "إرسال", top: `<p class="mut" style="white-space:pre-line">${esc(m.t)}</p>` }); }));
+export const msgRow = (m, ed) => `<li><div class="gr"><b class="b">أهل ${esc(m.name)}</b>${m.seen ? "" : " " + tag("جديدة", "ok")}<div style="white-space:pre-line">${esc(m.t)}</div><small>${stamp(m.at)}</small>${reply(m)}${ed ? `<button class="link" data-re="${m.id}">${m.re ? "تعديل الرد" : "رد"}</button>` : ""}</div></li>`;
 
 // جدول الدوام: لكل يوم نوعه ووقته، ثم تُولّد اللقاءات القادمة
 export function schedule(L, after) {
@@ -205,9 +209,10 @@ page("stu", "الطالب", async (r, [sid, num], ctx) => {
 // رئيسية المشرف
 export async function supCards(secs) {
   return (await Promise.all(secs.map(async s => {
-    const L = await loadSec(s.id), wp = await weekPlan(s, L.term), n = nextMeet(L.meets), miss = undone(L).filter(m => m.id !== n?.id), R = await roster(s.id), tk = Object.keys((await get(`sections/${s.id}/x/tasks`))?.t || {}), w = R.reduce((c, x) => c + tk.filter(k => x.k?.[k] === "done").length, 0), al = R.map(x => [x, alertsOf(stats(x, L.meets))]).filter(x => x[1].length);
+    const L = await loadSec(s.id), wp = await weekPlan(s, L.term), n = nextMeet(L.meets), miss = undone(L).filter(m => m.id !== n?.id), R = await roster(s.id), tk = Object.keys((await get(`sections/${s.id}/x/tasks`))?.t || {}), nm = (await list(`sections/${s.id}/msgs`, orderBy("at", "desc"), limit(20))).filter(m => !m.seen).length, w = R.reduce((c, x) => c + tk.filter(k => x.k?.[k] === "done").length, 0), al = R.map(x => [x, alertsOf(stats(x, L.meets))]).filter(x => x[1].length);
     return `<section class="hero"><img class="fth" src="feather.svg" alt="">${heroTop(s.name, L.term?.name ? esc(L.term.name) : "")}<div class="hs"><div><b>${R.length}</b><span>الطلاب</span></div><div><b>${L.meets.filter(m => m.done).length} <i>من ${L.meets.filter(m => !m.off).length}</i></b><span>لقاء مسجّل</span></div></div><div class="row"><a class="btn white" href="#sec/${s.id}">فتح الشعبة</a><a class="btn hg" href="#sec/${s.id}/tasks">المهام${w ? ` (${w})` : ""}</a></div></section>
     ${wp ? `<a class="card" style="color:inherit;text-decoration:none" href="#plan/${s.term}/${s.id}"><div class="mut sm">خطة هذا الأسبوع</div><b>${esc([wp.v, wp.q].filter(Boolean).join("، "))}</b></a>` : ""}
+    ${nm ? `<a class="al ok" style="text-decoration:none" href="#sec/${s.id}/msgs">${ICONS.notes}<span>${nm === 1 ? "رسالة جديدة من الأهل" : `رسائل جديدة من الأهل: ${nm}`}</span></a>` : ""}
     ${miss.slice(-2).map(m => `<a class="al warn" style="text-decoration:none" href="#meet/${s.id}/${m.id}/att">${ICONS.warn}<span>سجّل حضور لقاء ${dayN(m.d)} <bdi>${dm(m.d)}</bdi></span></a>`).join("")}
     ${n ? `<section class="card"><div class="mr">${dayBox(n)}<div><div class="mut sm">اللقاء القادم، ${inDays(n.d)}</div><h2>${KIND[n.k]}، ${span(n.f, n.t)}</h2></div></div><div class="row">${n.d === today() ? `<a class="btn" href="#meet/${s.id}/${n.id}/att">تسجيل الحضور</a>` : ""}<a class="btn ${n.d === today() || n.tp?.length ? "soft" : ""}" href="#meet/${s.id}/${n.id}/tp">${n.tp?.length ? "المحاور" : "كتابة المحاور"}</a></div></section>` : ""}
     ${al.length ? `<section class="card"><h2>يحتاجون متابعة</h2>${al.map(([x, a]) => `<a class="lr" href="#stu/${s.id}/${x.num}"><div class="gr"><b>${esc(x.name)}</b><small>${a.map(y => y[1]).join("، ")}</small></div>${ICONS.chev}</a>`).join("")}</section>` : ""}`;

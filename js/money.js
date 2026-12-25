@@ -9,8 +9,8 @@ import { feeCard } from "./student.js";
 import { sibs, terms } from "./lead.js";
 let FT = "", FF = "all";
 const fin = () => has("finance");
-page("fees", "الأقساط", async (r, [tid], ctx) => {
-  const T = await terms(); if (tid) FT = tid;
+page("fees", "الأقساط", async (r, [tid, f0], ctx) => {
+  const T = await terms(); if (tid) FT = tid; if (f0) { FF = f0; swap("#fees/" + tid); }
   if (!T.length) { r.innerHTML = `<div class="card">${empty("أنشئ فصلاً أولاً.")}</div>`; return; }
   FT = T.some(t => t.id === FT) ? FT : S.term?.id || T[0].id;
   const F = (await list("fees", where("term", "==", FT))).sort(byName).map(f => ({ ...f, i: feeInfo(f) })), sum = k => F.reduce((s, f) => s + k(f), 0), L = F.filter(f => (FF === "all" ? 1 : FF === "late" ? f.i.late > 0 : f.i.rest > 0));

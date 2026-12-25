@@ -1,28 +1,21 @@
 // الأنشطة، والمسابقات، ولوحة الشرف
 import { audit, batch, del, get, increment, list, newRef, serverTimestamp, set, upd, where } from "./fb.js";
 import { ICONS } from "./icons.js";
-import { go, page, swap } from "./nav.js";
+import { go, page, render, swap } from "./nav.js";
 import { S, canLead, has, isStu, mgr, seeAll } from "./state.js";
 import { $, $$, D, addDays, byName, cnt, dayN, dm, dmy, esc, meetList, money, span, stats, today, waLink } from "./util.js";
 import { ask, busy, check, empty, field, fileIn, form, seg, sheet, tag, toast } from "./ui.js";
 import { dayBox, taskList } from "./student.js";
 import { can, loadSec, mySections, roster } from "./sec.js";
 import { shrink } from "./image.js";
-import { compsTab } from "./comps.js";
 const fin = () => has("finance"), first = n => n.split(" ")[0];
 const termSecs = async () => (S.term ? (await list("sections", where("term", "==", S.term.id))).sort(byName) : []);
 // الشعب التي يراها الحساب: الطالب شعبته، والمشرف شعبه، والإدارة كلها
 const scope = async () => (isStu() ? (S.me.sec ? [await get("sections/" + S.me.sec)] : []) : seeAll() ? termSecs() : canLead() && !(await mySections()).length ? [] : mySections());
-let TAB = "acts";
-page("club", "الأنشطة", async (r, [tab], ctx) => {
-  TAB = tab || TAB;
-  ctx.head({ acts: "الأنشطة", comps: "المسابقات", honor: "لوحة الشرف" }[TAB]);
-  const T = [["acts", "الأنشطة"], ...(S.term && S.term.comps !== false ? [["comps", "المسابقات"]] : []), ...(S.term && S.term.honor !== false ? [["honor", "لوحة الشرف"]] : [])];
-  if (!T.some(t => t[0] === TAB)) { TAB = "acts"; ctx.head("الأنشطة"); }
-  r.innerHTML = (T.length > 1 ? seg(T, TAB) : "") + '<div id="b" class="gap" style="gap:14px"></div>';
-  $$("[data-seg]", r).forEach(b => (b.onclick = () => { TAB = b.dataset.seg; swap("#club/" + TAB); ctx.again(); }));
-  await { acts, comps: compsTab, honor }[TAB]($("#b", r), ctx);
-});
+page("acts", "الأنشطة", (r, _, ctx) => acts(r, ctx));
+page("honor", "لوحة الشرف", async (r, [sid], ctx) => { if (sid) ctx.head("لوحة الشرف", (await get("sections/" + sid)).name); return honor(r, ctx, sid); });
+// الروابط القديمة
+page("club", "", (r, [t]) => { swap("#" + (t === "honor" ? "honor" : t === "comps" ? "comps" : "acts")); setTimeout(render); });
 
 // ---------- الأنشطة ----------
 const AST = { open: ["التسجيل مفتوح", "ok"], shut: ["أُغلق التسجيل", ""], done: ["انتهى", ""], off: ["ملغى", "warn"] };
@@ -101,7 +94,7 @@ page("act", "النشاط", async (r, [id], ctx) => {
   if ($("#ex", r)) $("#ex", r).onclick = () => form("مصروف النشاط", [{ k: "t", l: "البيان", req: 1, max: 80 }, { k: "a", l: "المبلغ (د.أ)", t: "num", req: 1, half: 1 }, { k: "d", l: "التاريخ", t: "date", req: 1, v: today(), half: 1 }], async v => { if (!v.a) return toast("أدخل المبلغ", true), false; await set("fund/" + newRef("fund").id, { k: "out", a: v.a, d: v.d, t: `${a.t}: ${v.t}`, act: id, by: S.num }); audit(`مصروف نشاط ${money(v.a)}: ${v.t}`); toast("سُجّل المصروف"); ctx.again(); });
   $$("[data-xm]", r).forEach(b => (b.onclick = async () => { const x = M.find(y => y.id === b.dataset.xm); if (await ask(`حذف «${x.t}» بمبلغ ${money(x.a)}؟`, "حذف")) busy(b, async () => { await batch([["del", "fund/" + x.id], ...(x.num ? [["upd", reg(x.num), { paid: increment(-x.a) }]] : [])]); audit(`حذف حركة نشاط ${money(x.a)}: ${x.t}`); toast("حُذفت الحركة"); ctx.again(); }); }));
   if ($("#ed", r)) $("#ed", r).onclick = () => actForm(a, ctx);
-  if ($("#ss", r)) $("#ss", r).onclick = () => form("حالة النشاط", [{ k: "st", l: "الحالة", t: "sel", req: 1, v: a.st, o: [["open", "التسجيل مفتوح"], ["shut", "إغلاق التسجيل"], ["done", "انتهى النشاط، ويُفتح التقييم لمن حضر"], ["off", "ملغى"]] }], async v => { await upd(base, { st: v.st }); toast("حُفظت الحالة"); ctx.again(); }, { del: "حذف النشاط", onDel: async () => { if (M.length) return toast("للنشاط حركات مالية. احذفها أو اجعله ملغى", true), false; if (!(await ask(`حذف «${a.t}» وكل التسجيلات فيه؟`, "حذف"))) return false; await batch([...R.map(x => ["del", reg(x.num)]), ["del", base]]); audit("حذف نشاط " + a.t); go("club/acts"); } });
+  if ($("#ss", r)) $("#ss", r).onclick = () => form("حالة النشاط", [{ k: "st", l: "الحالة", t: "sel", req: 1, v: a.st, o: [["open", "التسجيل مفتوح"], ["shut", "إغلاق التسجيل"], ["done", "انتهى النشاط، ويُفتح التقييم لمن حضر"], ["off", "ملغى"]] }], async v => { await upd(base, { st: v.st }); toast("حُفظت الحالة"); ctx.again(); }, { del: "حذف النشاط", onDel: async () => { if (M.length) return toast("للنشاط حركات مالية. احذفها أو اجعله ملغى", true), false; if (!(await ask(`حذف «${a.t}» وكل التسجيلات فيه؟`, "حذف"))) return false; await batch([...R.map(x => ["del", reg(x.num)]), ["del", base]]); audit("حذف نشاط " + a.t); go("acts"); } });
 });
 
 const rank = L => { const S2 = L.slice().sort((a, b) => b.p - a.p || byName(a, b)); let r = 0, last = null; return S2.map((x, i) => { if (x.p !== last) { r = i + 1; last = x.p; } return { ...x, r }; }); };
@@ -121,8 +114,8 @@ export function honorOf(L, R, T, { crit, per }) {
   return rank(s);
 }
 export const honorCard = (h, name = "") => `<section class="card"><div class="bt"><h2>لوحة الشرف${name ? "، " + esc(name) : ""}</h2>${ICONS.award}</div><p class="mut sm">أول ${h.n} في ${h.crit === "all" ? "الحضور والمهام" : CR[h.crit]}، ${PER[h.per]}</p>${rankList(h.list.map(x => ({ r: x.r, name: x.name })))}</section>`;
-async function honor(b, ctx) {
-  const secs = await scope(), H = await Promise.all(secs.map(s => get(`sections/${s.id}/x/honor`)));
+async function honor(b, ctx, sid) {
+  const secs = sid ? [await get("sections/" + sid)] : await scope(), H = await Promise.all(secs.map(s => get(`sections/${s.id}/x/honor`)));
   b.innerHTML = secs.map((s, i) => `${H[i]?.list?.length ? honorCard(H[i], isStu() ? "" : s.name) : `<section class="card"><h2>${esc(s.name)}</h2><p class="mut mt">لم تُنشر لوحة الشرف بعد.</p></section>`}${!isStu() && can(s) ? `<button class="btn soft" data-h="${i}">${H[i]?.list?.length ? "تحديث لوحة" : "نشر لوحة"} ${esc(s.name)}</button>` : ""}`).join("") || `<div class="card">${empty("لا توجد شعبة لعرض لوحتها.")}</div>`;
   $$("[data-h]", b).forEach(e => (e.onclick = async () => {
     const s = secs[e.dataset.h], h = H[e.dataset.h] || { n: 3, crit: "all", per: "t" }, [L, R, tk] = await Promise.all([loadSec(s.id), roster(s.id), get(`sections/${s.id}/x/tasks`)]), T = taskList(tk);

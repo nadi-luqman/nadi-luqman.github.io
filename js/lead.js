@@ -2,10 +2,10 @@
 import { Timestamp, audit, batch, db, deleteField, get, increment, limit, list, orderBy, ref, runTransaction, clearCache, serverTimestamp, set, upd, where } from "./fb.js";
 import { ICONS } from "./icons.js";
 import { go, page } from "./nav.js";
-import { DEFAULTS, GRADES, IDK, ROLES, S, SST, STATUS, has, mgr, seeAll } from "./state.js";
+import { DEFAULTS, GRADES, IDK, ROLES, S, SST, STATUS, has, isStu, mgr, seeAll } from "./state.js";
 import { $, $$, actKey, addDays, appKey, buildMeets, byName, cnt, dayN, dm, dmy, esc, meetList, money, netOf, normId, phone9, stamp, stats, today, uid, waLink } from "./util.js";
 import { ask, busy, empty, fileIn, form, sw, oops, seg, sheet, stTag, tag, toast } from "./ui.js";
-import { msgRow, mySections, saveSchedule, schedule } from "./sec.js";
+import { bindReply, msgRow, mySections, saveSchedule, schedule } from "./sec.js";
 import { compsTab } from "./comps.js";
 
 export const people = () => list("people");
@@ -16,7 +16,7 @@ const row = (h, ic, t, d, x = "") => `<a class="lr" href="#${h}"><span class="ic
 page("lead", "الإدارة", async r => {
   const [n, m, mine] = await Promise.all([has("reg") || seeAll() ? list("apps", where("st", "==", "new")).then(l => l.length) : 0, seeAll() ? list("msgs", orderBy("at", "desc"), limit(40)).then(l => l.filter(x => !x.seen).length) : 0, mySections()]);
   const t = S.term, on = k => t && t[k] !== false, multi = mine.length > 1 || seeAll();
-  const secG = s => [multi ? esc(s.name) : "شعبتي: " + esc(s.name), [row(`sec/${s.id}/meets`, "meetings", "اللقاءات والحضور", "تسجيل الحضور والمحاور والجدول"), row(`sec/${s.id}/st`, "members", "الطلاب", "السجل والملاحظات والتواصل"), row(`sec/${s.id}/tasks`, "tasks", "المهام", "إضافة المهام واعتمادها"), row(`plan/${s.term}/${s.id}`, "plan", "خطة الفصل", "القيمة والسورة لكل أسبوع"), row(`quran/${s.id}`, "notes", "متابعة الحفظ", "تسميع كل طالب ومستواه"), row(`report/${s.id}/all`, "report", "التقارير", "أسبوعي وشهري وللفصل كله"), row(`sec/${s.id}/msgs`, "announce", "رسائل الأهل", "ما وصل للمشرف"), !seeAll() && on("comps") && row(`comps/${s.term}/${s.id}`, "trophy", "المسابقات", "المعايير والتعبئة والترتيب")]];
+  const secG = s => [multi ? esc(s.name) : "شعبتي: " + esc(s.name), [row(`sec/${s.id}/meets`, "meetings", "اللقاءات والحضور", "تسجيل الحضور والمحاور والجدول"), row(`sec/${s.id}/st`, "members", "الطلاب", "السجل والملاحظات والتواصل"), row(`sec/${s.id}/tasks`, "tasks", "المهام", "إضافة المهام واعتمادها"), row(`plan/${s.term}/${s.id}`, "plan", "خطة الفصل", "القيمة والسورة لكل أسبوع"), row(`quran/${s.id}`, "notes", "متابعة الحفظ", "تسميع كل طالب ومستواه"), row(`report/${s.id}/all`, "report", "التقارير", "أسبوعي وشهري وللفصل كله"), row(`sec/${s.id}/msgs`, "announce", "رسائل الأهل", "ما وصل للمشرف"), !seeAll() && on("comps") && row(`comps/${s.term}/${s.id}`, "trophy", "المسابقات", "المعايير والتعبئة والترتيب"), !seeAll() && on("honor") && row("honor/" + s.id, "award", "لوحة الشرف", "المتميزون في الحضور والمهام")]];
   const G = [
     seeAll() && ["الفصل", [t ? row("term/" + t.id, "plan", esc(t.name), "الشعب والخطة والمسابقات والرسوم والتنبيهات", tag("جارٍ", "ok")) : "", row("terms", "copy", t ? "كل الفصول" : "الفصول", t ? "الفصل القادم والأرشيف" : "أنشئ الفصل وجهّز شعبه")]],
     ...mine.sort(byName).map(secG),
@@ -70,12 +70,13 @@ page("term", "الفصل", async (r, [tid], ctx) => {
   const t = await get("terms/" + tid), secs = (await list("sections", where("term", "==", tid))).sort(byName), P = await people(), stu = P.filter(p => p.type === "stu"), cnts = await Promise.all(secs.map(s => list(`sections/${s.id}/st`).then(l => l.filter(x => x.on !== false))));
   const inS = new Set(cnts.flat().map(x => x.num)), free = stu.filter(p => !inS.has(p.num) && !["منسحب", "احتياط"].includes(p.status)).sort(byName), ed = mgr() && t.st !== "closed";
   ctx.head(t.name, TST[t.st][0]);
+  const reg = await get("settings/reg");
   const A = { ...DEFAULTS.alerts, ...t.alerts }, setR = (id, ic, h, d) => `<button class="lr" id="${id}" ${ed ? "" : "disabled"}><span class="ic">${ICONS[ic]}</span><div class="gr"><b>${h}</b><small>${d}</small></div>${ed ? ICONS.chev : ""}</button>`;
   r.innerHTML = `<section class="hero"><div class="hh"><div><h2>${esc(t.name)}</h2><p><bdi>${dmy(t.from)}</bdi> إلى <bdi>${dmy(t.to)}</bdi></p></div><span class="tag hgt">${TST[t.st][0]}</span></div><div class="hs"><div><b>${inS.size}</b><span>طالب</span></div><div><b>${secs.length}</b><span>شعبة</span></div><div><b><bdi>${t.fee}</bdi></b><span>الرسوم (د.أ)</span></div></div></section>
   ${ed && free.length && secs.length ? `<div class="al warn"><span style="flex:1">${cnt(free.length, "طالب", "طالبان", "طلاب", "طالباً")} بلا شعبة</span><button class="btn s" id="as">توزيع</button></div>` : ""}
   <section class="card"><div class="bt"><h2>الشعب</h2>${ed ? '<button class="btn s" id="ns">شعبة جديدة</button>' : ""}</div>${secs.length ? secs.map((s, i) => { const n = cnts[i].length, full = s.cap && n >= s.cap; return `<div class="lr"><a class="gr" style="text-decoration:none;color:inherit" href="#sec/${s.id}"><b>${esc(s.name)}</b><small>${esc(s.supNames || "بلا مشرف")}${s.grades ? "، " + esc(s.grades) : ""}</small></a>${tag(s.cap ? `${n} من ${s.cap}` : n, full ? "bad" : "ok")}${ed ? `<button class="ib flat" data-s="${s.id}" aria-label="تعديل ${esc(s.name)}">${ICONS.edit}</button>` : ""}</div>`; }).join("") : empty("أضف شعب الفصل ومشرفيها.")}</section>
-  <section class="card"><h2 class="gh">محتوى الفصل</h2>${row(`plan/${tid}`, "plan", "خطة الفصل", "القيمة والسورة لكل أسبوع")}${t.comps !== false ? row(`comps/${tid}`, "trophy", "المسابقات", "لكل النادي أو لشعبة") : ""}${t.honor !== false && t.st === "open" ? row("club/honor", "award", "لوحة الشرف", "المتميزون في كل شعبة") : ""}${row(`fees/${tid}`, "fees", "الأقساط", "المطلوب والمدفوع والمتبقي")}${row(`sups/${tid}`, "overview", "متابعة المشرفين", "الحضور والالتزام بالخطة")}</section>
-  <section class="card"><h2 class="gh">إعدادات الفصل</h2>${setR("ei", "cal", "المعلومات والمواعيد", t.hol?.length ? cnt(t.hol.length, "يوم عطلة", "يوما عطلة", "أيام عطلة", "يوم عطلة").replace("عطلة واحد", "عطلة واحد") : "لا عطل")}${setR("ef", "fund", "الرسوم والخصم", `${money(t.fee)}، ومهلة ${cnt(t.grace ?? 7, "يوم", "يومان", "أيام", "يوماً")}`)}${setR("ea", "warn", "التنبيهات", `غياب متتالٍ ${A.run}، غياب ${A.abs}، بعذر ${A.exc}، تأخر ${A.late}، مغادرة ${A.early}`)}${ed ? PARTS.map(([k, h, d]) => sw(k, t[k] !== false, h, d)).join("") : ""}</section>
+  <section class="card"><h2 class="gh">محتوى الفصل</h2>${row(`plan/${tid}`, "plan", "خطة الفصل", "القيمة والسورة لكل أسبوع")}${t.comps !== false ? row(`comps/${tid}`, "trophy", "المسابقات", "لكل النادي أو لشعبة") : ""}${t.honor !== false && t.st === "open" ? row("honor", "award", "لوحة الشرف", "المتميزون في كل شعبة") : ""}${row(`fees/${tid}`, "fees", "الأقساط", "المطلوب والمدفوع والمتبقي")}${row(`sups/${tid}`, "overview", "متابعة المشرفين", "الحضور والالتزام بالخطة")}</section>
+  <section class="card"><h2 class="gh">إعدادات الفصل</h2>${setR("ei", "cal", "المعلومات والمواعيد", t.hol?.length ? cnt(t.hol.length, "يوم عطلة", "يوما عطلة", "أيام عطلة", "يوم عطلة").replace("عطلة واحد", "عطلة واحد") : "لا عطل")}${setR("ef", "fund", "الرسوم والخصم", `${money(t.fee)}، ومهلة ${cnt(t.grace ?? 7, "يوم", "يومان", "أيام", "يوماً")}`)}${setR("ea", "warn", "التنبيهات", `غياب متتالٍ ${A.run}، غياب ${A.abs}، بعذر ${A.exc}، تأخر ${A.late}، مغادرة ${A.early}`)}${ed ? PARTS.map(([k, h, d]) => sw(k, t[k] !== false, h, d)).join("") : ""}${ed && t.st === "open" ? sw("reg", reg?.open !== false, "استقبال طلبات التسجيل", "إيقافه يغلق نموذج «تسجيل طالب» في صفحة الدخول") : ""}</section>
   ${mgr() && t.st === "draft" ? '<button class="btn" id="op">بدء الفصل</button><p class="mut sm">عند البدء ينتهي الفصل الجاري، وتظهر الشعب لمشرفيها وطلابها.</p>' : ""}${mgr() && t.st === "open" ? '<button class="btn soft redt" id="cl">إنهاء الفصل</button>' : ""}`;
   const staff = P.filter(p => p.type === "staff").sort(byName);
   const secForm = s => form(s ? "تعديل الشعبة" : "شعبة جديدة", [{ k: "name", l: "اسم الشعبة", req: 1, v: s?.name, max: 40 }, { k: "sup", l: "المشرف", t: "sel", v: s?.sups?.[0], o: [["", "يُحدَّد لاحقاً"], ...staff.map(p => [p.num, p.name])] }, { k: "as", l: "مساعد المشرف", t: "sel", v: (s?.staff || []).find(n => !s.sups.includes(n)), o: [["", "بلا مساعد"], ...staff.map(p => [p.num, p.name])] }, { k: "grades", l: "الصفوف", v: s?.grades, max: 60, half: 1 }, { k: "cap", l: "السعة", t: "num", v: s?.cap || "", half: 1, h: "للتنبيه فقط" }], async v => {
@@ -93,7 +94,7 @@ page("term", "الفصل", async (r, [tid], ctx) => {
     if (!(await ask(`حذف شعبة «${s.name}»؟`, "حذف"))) return false;
     await batch([["del", `sections/${s.id}/x/meets`], ["del", `sections/${s.id}/x/tasks`], ["del", "sections/" + s.id]]); audit("حذف شعبة " + s.name); ctx.again();
   } } : {});
-  if (ed) { $("#ei", r).onclick = () => editInfo(t, ctx.again); $("#ef", r).onclick = () => editFees(t, ctx.again); $("#ea", r).onclick = () => editAlerts(t, ctx.again); $$("[data-tg]", r).forEach(b => (b.onclick = () => busy(b, async () => { const v = b.getAttribute("aria-checked") !== "true"; await upd("terms/" + tid, { [b.dataset.tg]: v }); setTerm({ ...t, [b.dataset.tg]: v }); toast(v ? "فُعّل في هذا الفصل" : "أُخفي من هذا الفصل"); ctx.again(); }))); $("#ns", r).onclick = () => secForm(); $$("[data-s]", r).forEach(b => (b.onclick = () => secForm(secs.find(s => s.id === b.dataset.s)))); }
+  if (ed) { $("#ei", r).onclick = () => editInfo(t, ctx.again); $("#ef", r).onclick = () => editFees(t, ctx.again); $("#ea", r).onclick = () => editAlerts(t, ctx.again); $$("[data-tg]", r).forEach(b => (b.onclick = () => busy(b, async () => { const v = b.getAttribute("aria-checked") !== "true"; if (b.dataset.tg === "reg") { await set("settings/reg", { open: v }); toast(v ? "فُتح التسجيل" : "أُغلق التسجيل"); return ctx.again(); } await upd("terms/" + tid, { [b.dataset.tg]: v }); setTerm({ ...t, [b.dataset.tg]: v }); toast(v ? "فُعّل في هذا الفصل" : "أُخفي من هذا الفصل"); ctx.again(); }))); $("#ns", r).onclick = () => secForm(); $$("[data-s]", r).forEach(b => (b.onclick = () => secForm(secs.find(s => s.id === b.dataset.s)))); }
   if ($("#as", r)) $("#as", r).onclick = () => sheet("توزيع الطلاب", `<div class="f"><label for="ts">إلى شعبة</label><select id="ts">${secs.map((s, i) => `<option value="${s.id}">${esc(s.name)} (${cnts[i].length})</option>`).join("")}</select></div><div class="bt mt"><b id="n">لم تحدد أحداً</b><button class="link" id="al">تحديد الكل</button></div>${free.map(p => `<label class="chk"><input type="checkbox" value="${p.num}"><span>${esc(p.name)}${p.grade ? ` <span class="mut sm">الصف ${esc(p.grade)}</span>` : ""}</span></label>`).join("")}<div class="row"><button class="btn" id="go">إضافة إلى الشعبة</button></div>`, (w, close) => {
     const C = () => $$("input:checked", w), up = () => ($("#n", w).textContent = C().length ? `حددت ${C().length}` : "لم تحدد أحداً");
     w.addEventListener("change", up);
@@ -205,9 +206,10 @@ page("apps", "طلبات التسجيل", async (r, _, ctx) => {
     });
   }));
 });
-page("msgs", "ملاحظات الأهل", async r => {
+page("msgs", "ملاحظات الأهل", async (r, _, ctx) => {
   const M = await list("msgs", orderBy("at", "desc"), limit(100));
-  r.innerHTML = `<section class="card">${M.length ? `<ul class="ls">${M.map(msgRow).join("")}</ul>` : empty("لا توجد ملاحظات.")}</section>`;
+  r.innerHTML = `<section class="card">${M.length ? `<ul class="ls">${M.map(m => msgRow(m, mgr())).join("")}</ul>` : empty("لا توجد ملاحظات.")}</section>`;
+  bindReply(r, M, "msgs", ctx);
   if (mgr()) M.filter(m => !m.seen).forEach(m => upd("msgs/" + m.id, { seen: true }).catch(() => {}));
 });
 
@@ -229,7 +231,7 @@ page("sups", "متابعة المشرفين", async (r, [tid], ctx) => {
   r.innerHTML = `<p class="mut sm">يُسجَّل حضور المشرف من صفحة اللقاء، زر «المشرف».</p>${L.length ? L.map(supCard).join("") : `<div class="card">${empty("لم يُعيَّن مشرفون بعد.")}</div>`}`;
 });
 
-page("comps", "المسابقات", async (r, [tid, sid], ctx) => { const t = await get("terms/" + tid); ctx.head("المسابقات", sid ? (await get("sections/" + sid)).name : t.name); return compsTab(r, ctx, t, sid); });
+page("comps", "المسابقات", async (r, [tid, sid], ctx) => { if (isStu()) return compsTab(r, ctx); const t = tid ? await get("terms/" + tid) : S.term; if (!t) return compsTab(r, ctx, null); ctx.head("المسابقات", sid ? (await get("sections/" + sid)).name : t.name); return compsTab(r, ctx, t, sid); });
 // ---------- النظام ----------
 page("roles", "الأدوار", async (r, _, ctx) => {
   const P = (await people()).filter(p => p.type === "staff").sort(byName);

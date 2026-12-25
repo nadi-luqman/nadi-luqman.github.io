@@ -1,9 +1,10 @@
 // صفحات الطالب وأهله: الرئيسية، والسجل
 import { add, get, list, serverTimestamp, upd, where } from "./fb.js";
+import { reply } from "./sec.js";
 import { ICONS } from "./icons.js";
-import { page } from "./nav.js";
+import { dot, page } from "./nav.js";
 import { KIND, S, ST } from "./state.js";
-import { $, $$, alertsOf, dayN, dm, esc, feeInfo, inDays, meetList, money, nextMeet, span, stats, today, word } from "./util.js";
+import { $, $$, alertsOf, dayN, dm, esc, feeInfo, inDays, meetList, money, nextMeet, span, stamp, stats, today, word } from "./util.js";
 import { busy, empty, form, oops, tag, toast } from "./ui.js";
 import { quranCard, weekPlan } from "./plan.js";
 import { honorCard } from "./club.js";
@@ -21,6 +22,7 @@ const load = async () => {
 };
 export async function studentHome(r, ctx) {
   const L = await load(), first = S.me.name.split(" ")[0];
+  S.dots.home = false;
   ctx.head("أهلاً " + first, new Date().getHours() < 12 ? "صباح الخير" : "مساء الخير");
   if (!L.sec) { r.innerHTML = `<section class="hero"><img class="fth" src="feather.svg" alt="">${heroTop(S.me.name, "رقمك في نادي لقمان <bdi>" + S.num + "</bdi>")}</section><div class="card">${empty(S.me.status === "احتياط" ? "أنت على قائمة الاحتياط. سنخبرك عند توفر مكان." : "لم تُوزَّع على شعبة بعد. ستظهر لقاءاتك هنا.")}</div>`; return; }
   const n = nextMeet(L.meets), t = today(), open = L.tasks.filter(k => L.st?.k?.[k.id] !== "ok" && k.due >= t), late = L.tasks.filter(k => !L.st?.k?.[k.id] && k.due < t).slice(-2), al = alertsOf(L.o);
@@ -32,10 +34,20 @@ export async function studentHome(r, ctx) {
   ${n ? `<section class="card"><div class="mr">${dayBox(n)}<div><div class="mut sm">اللقاء القادم، ${inDays(n.d)}</div><h2>${KIND[n.k]}، ${span(n.f, n.t)}</h2></div></div>${topics(n) || '<p class="mut sm mt">سيظهر برنامج اللقاء هنا قبل موعده.</p>'}${link ? `<a class="btn mt" href="${esc(link)}" target="_blank" rel="noopener">دخول اللقاء</a>` : ""}</section>` : `<section class="card">${empty("لا يوجد لقاء قادم.")}</section>`}
   ${cp}${open.length || late.length ? `<section class="card"><h2>مهام الأسبوع</h2><ul class="ls">${[...late, ...open].map(k => { const s = L.st?.k?.[k.id]; return `<li><div class="gr"><b class="b">${esc(k.n)}</b><small>${k.due < t ? "انتهى موعدها " : "حتى " + dayN(k.due) + " "}${dm(k.due)}</small></div>${s === "done" ? `<button class="btn soft s" data-k="${k.id}" data-u="1">بانتظار الاعتماد</button>` : `<button class="btn s" data-k="${k.id}">أتممتها</button>`}</li>`; }).join("")}</ul></section>` : ""}
   ${wp ? `<a class="card" style="color:inherit;text-decoration:none" href="#plan/${L.sec.term}/${S.me.sec}"><div class="mut sm">خطة هذا الأسبوع</div><b>${esc([wp.v, wp.q].filter(Boolean).join("، "))}</b></a>` : ""}${hn?.list?.length ? honorCard(hn) : ""}
-  <button class="btn soft" id="msg">${ICONS.notes}ملاحظة للمشرف أو الإدارة</button>`;
+  ${await msgLink()}`;
+  S.dots.home = open.some(k => !L.st?.k?.[k.id]); dot();
   $$("[data-k]", r).forEach(b => (b.onclick = () => busy(b, async () => { await upd(`sections/${S.me.sec}/st/${S.num}`, { ["k." + b.dataset.k]: b.dataset.u ? "" : "done", last: b.dataset.k }); toast(b.dataset.u ? "تم التراجع" : "أحسنت. سيعتمدها المشرف"); ctx.again(); })));
-  $("#msg", r).onclick = () => form("ملاحظة من الأهل", [{ k: "to", l: "لمن تصل؟", t: "sel", req: 1, o: [["sup", "المشرف (وتراها الإدارة)"], ["adm", "الإدارة فقط، ولا يراها المشرف"]] }, { k: "t", l: "الملاحظة", t: "area", req: 1, rows: 5 }], async v => { await add(v.to === "sup" ? `sections/${S.me.sec}/msgs` : "msgs", { num: S.num, name: S.me.name, t: v.t, at: serverTimestamp() }); toast("وصلت ملاحظتك"); }, { ok: "إرسال" });
 }
+// ملاحظات الأهل وردود النادي عليها
+const myMsgs = async () => (await Promise.all([list("msgs", where("num", "==", S.num)).then(l => l.map(m => ({ ...m, w: "الإدارة" }))), S.me.sec ? list(`sections/${S.me.sec}/msgs`, where("num", "==", S.num)).then(l => l.map(m => ({ ...m, w: "المشرف" }))) : []])).flat().sort((a, b) => (b.at?.seconds || 9e9) - (a.at?.seconds || 9e9));
+const lastRe = M => Math.max(0, ...M.map(m => m.reAt?.seconds || 0)), RK = () => "lq_re_" + S.num, seenRe = () => { try { return +localStorage.getItem(RK()) || 0; } catch { return 0; } };
+const msgLink = async () => { const n = lastRe(await myMsgs().catch(() => [])) > seenRe(); return `<section class="card"><a class="lr" href="#msg"><span class="ic">${ICONS.notes}</span><div class="gr"><b>ملاحظاتي للنادي</b><small>اكتب للمشرف أو الإدارة، وتابع الرد</small></div>${n ? tag("رد جديد", "bad") : ""}${ICONS.chev}</a></section>`; };
+page("msg", "ملاحظاتي للنادي", async (r, _, ctx) => {
+  const M = await myMsgs(), sup = !!S.me.sec;
+  try { localStorage.setItem(RK(), lastRe(M)); } catch {}
+  r.innerHTML = `<button class="btn" id="nw">ملاحظة جديدة</button><section class="card">${M.length ? `<ul class="ls">${M.map(m => `<li><div class="gr"><small>إلى ${m.w}${m.at ? "، " + stamp(m.at) : ""}</small><div style="white-space:pre-line">${esc(m.t)}</div>${reply(m) || `<small>${m.seen ? "قُرئت" : "لم تُقرأ بعد"}</small>`}</div></li>`).join("")}</ul>` : empty("لم ترسل ملاحظة بعد.")}</section>`;
+  $("#nw", r).onclick = () => form("ملاحظة من الأهل", [{ k: "to", l: "لمن تصل؟", t: "sel", req: 1, o: [...(sup ? [["sup", "المشرف (وتراها الإدارة)"]] : []), ["adm", "الإدارة فقط، ولا يراها المشرف"]] }, { k: "t", l: "الملاحظة", t: "area", req: 1, rows: 5, max: 600 }], async v => { await add(v.to === "sup" ? `sections/${S.me.sec}/msgs` : "msgs", { num: S.num, name: S.me.name, t: v.t, at: serverTimestamp() }); toast("وصلت ملاحظتك"); ctx.again(); }, { ok: "إرسال" });
+});
 export const recCard = (o, meets, st) => {
   const M = meets.filter(m => st?.r?.[m.id]);
   return `<section class="card"><div class="bt"><h2>الحضور</h2>${tag(word(o.pct), "ok")}</div><div class="bar" role="img" aria-label="نسبة الحضور"><i style="width:${Math.round((o.pct ?? 0) * 100)}%"></i></div>

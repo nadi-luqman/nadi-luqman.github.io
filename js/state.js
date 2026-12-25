@@ -1,6 +1,6 @@
 // حالة الجلسة والصلاحيات
 export const DEFAULTS = { alerts: { run: 2, abs: 3, exc: 4, late: 3, early: 2 }, regOpen: true, wa: "" };
-export const S = { user: null, num: "", me: null, set: DEFAULTS, term: null, secs: [] };
+export const S = { user: null, num: "", me: null, set: DEFAULTS, term: null, secs: [], dots: {} };
 const R = () => S.me?.roles || [];
 export const has = r => R().includes(r) || R().includes("admin");
 export const isStu = () => S.me?.type === "stu";
