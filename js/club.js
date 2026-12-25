@@ -1,13 +1,14 @@
 // الأنشطة، والمسابقات، ولوحة الشرف
 import { audit, batch, del, get, increment, list, newRef, serverTimestamp, set, upd, where } from "./fb.js";
 import { ICONS } from "./icons.js";
-import { go, page } from "./nav.js";
+import { go, page, swap } from "./nav.js";
 import { S, canLead, has, isStu, mgr, seeAll } from "./state.js";
 import { $, $$, D, addDays, byName, cnt, dayN, dm, dmy, esc, meetList, money, span, stats, today, waLink } from "./util.js";
 import { ask, busy, check, empty, field, fileIn, form, seg, sheet, tag, toast } from "./ui.js";
 import { dayBox, taskList } from "./student.js";
 import { can, loadSec, mySections, roster } from "./sec.js";
 import { shrink } from "./image.js";
+import { compsTab } from "./comps.js";
 const fin = () => has("finance"), first = n => n.split(" ")[0];
 const termSecs = async () => (S.term ? (await list("sections", where("term", "==", S.term.id))).sort(byName) : []);
 // الشعب التي يراها الحساب: الطالب شعبته، والمشرف شعبه، والإدارة كلها
@@ -16,9 +17,11 @@ let TAB = "acts";
 page("club", "الأنشطة", async (r, [tab], ctx) => {
   TAB = tab || TAB;
   ctx.head({ acts: "الأنشطة", comps: "المسابقات", honor: "لوحة الشرف" }[TAB]);
-  r.innerHTML = seg([["acts", "الأنشطة"], ["comps", "المسابقات"], ["honor", "لوحة الشرف"]], TAB) + '<div id="b" class="gap" style="gap:14px"></div>';
-  $$("[data-seg]", r).forEach(b => (b.onclick = () => { TAB = b.dataset.seg; history.replaceState(null, "", "#club/" + TAB); ctx.again(); }));
-  await { acts, comps, honor }[TAB]($("#b", r), ctx);
+  const T = [["acts", "الأنشطة"], ...(S.term && S.term.comps !== false ? [["comps", "المسابقات"]] : []), ...(S.term && S.term.honor !== false ? [["honor", "لوحة الشرف"]] : [])];
+  if (!T.some(t => t[0] === TAB)) { TAB = "acts"; ctx.head("الأنشطة"); }
+  r.innerHTML = (T.length > 1 ? seg(T, TAB) : "") + '<div id="b" class="gap" style="gap:14px"></div>';
+  $$("[data-seg]", r).forEach(b => (b.onclick = () => { TAB = b.dataset.seg; swap("#club/" + TAB); ctx.again(); }));
+  await { acts, comps: compsTab, honor }[TAB]($("#b", r), ctx);
 });
 
 // ---------- الأنشطة ----------
@@ -101,50 +104,8 @@ page("act", "النشاط", async (r, [id], ctx) => {
   if ($("#ss", r)) $("#ss", r).onclick = () => form("حالة النشاط", [{ k: "st", l: "الحالة", t: "sel", req: 1, v: a.st, o: [["open", "التسجيل مفتوح"], ["shut", "إغلاق التسجيل"], ["done", "انتهى النشاط، ويُفتح التقييم لمن حضر"], ["off", "ملغى"]] }], async v => { await upd(base, { st: v.st }); toast("حُفظت الحالة"); ctx.again(); }, { del: "حذف النشاط", onDel: async () => { if (M.length) return toast("للنشاط حركات مالية. احذفها أو اجعله ملغى", true), false; if (!(await ask(`حذف «${a.t}» وكل التسجيلات فيه؟`, "حذف"))) return false; await batch([...R.map(x => ["del", reg(x.num)]), ["del", base]]); audit("حذف نشاط " + a.t); go("club/acts"); } });
 });
 
-// ---------- المسابقات ----------
-// مسابقة النادي في comps، ومسابقة الشعبة داخل شعبتها. الدرجات منفصلة فلا يراها الطلاب إلا بعد نشر الترتيب
-const cBase = s => (s === "all" ? "" : `sections/${s}/`);
 const rank = L => { const S2 = L.slice().sort((a, b) => b.p - a.p || byName(a, b)); let r = 0, last = null; return S2.map((x, i) => { if (x.p !== last) { r = i + 1; last = x.p; } return { ...x, r }; }); };
-export const rankList = L => `<ul class="ls">${L.map(x => `<li><span class="rk r${x.r}">${x.r}</span><div class="gr"><b class="b">${esc(x.name)}</b>${x.s ? `<small>${esc(x.s)}</small>` : ""}</div>${x.p != null ? `<b><bdi>${x.p}</bdi></b>` : ""}</li>`).join("")}</ul>`;
-async function comps(b, ctx) {
-  const secs = await scope(), L = (await Promise.all([list("comps").then(l => l.map(c => ({ ...c, at: "all" }))), ...secs.map(s => list(`sections/${s.id}/comps`).then(l => l.map(c => ({ ...c, at: s.id, sn: s.name }))))])).flat().sort((x, y) => (x.st === y.st ? y.d.localeCompare(x.d) : x.st === "open" ? -1 : 1));
-  const to = [...(mgr() ? [["all", "كل النادي"]] : []), ...secs.filter(s => !isStu() && can(s)).map(s => [s.id, s.name])];
-  b.innerHTML = `${to.length && !isStu() ? '<button class="btn" id="n">مسابقة جديدة</button>' : ""}${L.length ? L.map(c => `<a class="card" style="display:block;color:inherit;text-decoration:none" href="#comp/${c.at}/${c.id}"><div class="bt"><h2>${esc(c.t)}</h2>${tag(c.st === "open" ? "جارية" : "انتهت", c.st === "open" ? "ok" : "")}</div><p class="mut sm">${c.at === "all" ? "كل النادي" : esc(c.sn)}${c.end ? `، حتى <bdi>${dm(c.end)}</bdi>` : ""}</p>${c.top?.length ? `<p class="mt"><b>${c.st === "open" ? "المتصدر" : "الفائز"}:</b> ${c.top.filter(x => x.r === 1).map(x => esc(x.name)).join("، ")}</p>` : ""}</a>`).join("") : `<div class="card">${empty("لا توجد مسابقات بعد.")}</div>`}`;
-  if ($("#n", b)) $("#n", b).onclick = () => compForm(null, to, ctx);
-}
-const compForm = (c, to, ctx) => form(c ? "تعديل المسابقة" : "مسابقة جديدة", [{ k: "t", l: "اسم المسابقة", req: 1, v: c?.t, max: 80 }, { k: "b", l: "الشرح", t: "area", max: 1000, v: c?.b, ph: "المطلوب، وطريقة الفوز" }, ...(c ? [] : [{ k: "at", l: "لمن؟", t: "sel", req: 1, o: to }, ...(mgr() ? [{ k: "kind", l: "التنافس بين", t: "sel", req: 1, o: [["ind", "الطلاب"], ["sec", "الشعب (لمسابقة كل النادي)"]] }] : [])]), { k: "end", l: "آخر موعد", t: "date", v: c?.end }], async v => {
-  const { at, ...d } = v;
-  if (c) { await upd(`${cBase(c.at)}comps/${c.id}`, d); toast("حُفظ التعديل"); return ctx.again(); }
-  if (d.kind === "sec" && at !== "all") return toast("التنافس بين الشعب يكون لكل النادي", true), false;
-  const id = newRef("comps").id;
-  await set(`${cBase(at)}comps/${id}`, { ...d, kind: d.kind || "ind", st: "open", d: today(), top: [], by: S.num }); toast("نُشرت المسابقة"); go(`comp/${at}/${id}`);
-});
-page("comp", "المسابقة", async (r, [at, id], ctx) => {
-  const c = await get(`${cBase(at)}comps/${id}`);
-  if (!c) { r.innerHTML = `<div class="card">${empty("لم تعد هذه المسابقة موجودة.")}</div>`; return; }
-  const sec = at === "all" ? null : await get("sections/" + at), ed = mgr() || (sec && !isStu() && can(sec)), sc = !ed && !seeAll() ? {} : (await get(`${cBase(at)}scores/${id}`).catch(() => null))?.p || {};
-  ctx.head(c.t, sec ? sec.name : "كل النادي");
-  let P = [];
-  if (!isStu() && (ed || seeAll())) {
-    const secs = at === "all" ? await termSecs() : [];
-    P = c.kind === "sec" ? secs.map(s => ({ num: s.id, name: s.name })) : at === "all" ? (await list("people", where("type", "==", "stu"))).filter(p => p.sec).map(p => ({ num: p.num, name: p.name, s: secs.find(s => s.id === p.sec)?.name })) : (await roster(at)).map(p => ({ num: p.num, name: p.name }));
-    P.sort(byName);
-  }
-  const R = rank(P.filter(p => sc?.[p.num] != null).map(p => ({ ...p, p: sc[p.num] })));
-  r.innerHTML = `<section class="card"><div class="bt"><h2>${esc(c.t)}</h2>${tag(c.st === "open" ? "جارية" : "انتهت", c.st === "open" ? "ok" : "")}</div>${c.b ? `<p class="mt" style="white-space:pre-line">${esc(c.b)}</p>` : ""}${c.end ? `<p class="mut sm mt">آخر موعد <bdi>${dmy(c.end)}</bdi></p>` : ""}</section>
-  <section class="card"><h2>${c.st === "open" ? "الترتيب المنشور" : "الفائزون"}</h2>${c.top?.length ? rankList(c.top) : '<p class="mut mt">لم يُنشر الترتيب بعد.</p>'}</section>
-  ${ed || seeAll() ? `<section class="card"><div class="bt"><h2>الدرجات</h2>${ed ? `<button class="btn soft s" id="sc">إدخال الدرجات</button>` : ""}</div>${R.length ? rankList(R) : '<p class="mut mt">لم تُدخل درجات بعد.</p>'}<p class="mut sm mt">لا يرى الطلاب هذه القائمة، بل الترتيب المنشور فقط.</p></section>` : ""}
-  ${ed ? `<button class="btn" id="pb">${c.st === "open" ? "نشر الترتيب" : "تعديل النتائج المنشورة"}</button><button class="btn soft" id="ed">تعديل المسابقة</button>` : ""}`;
-  if (!ed) return;
-  $("#sc", r).onclick = () => { if (!P.length) return toast("لا يوجد مشاركون بعد", true); sheet("إدخال الدرجات", `<p class="mut sm">اترك الخانة فارغة لمن لم يشارك.</p><div class="ls">${P.map(p => `<div class="bt" style="padding:7px 0"><label for="p${p.num}" style="flex:1">${esc(p.name)}${p.s ? ` <span class="mut sm">${esc(p.s)}</span>` : ""}</label><input id="p${p.num}" data-p="${p.num}" inputmode="decimal" dir="ltr" style="width:92px" value="${sc[p.num] ?? ""}"></div>`).join("")}</div><div class="row"><button class="btn" id="sv">حفظ الدرجات</button></div>`, (w, close) => {
-    $("#sv", w).onclick = e => {
-      const p = {}; for (const i of $$("[data-p]", w)) { const x = i.value.trim(); if (!x) continue; if (!(+x >= 0)) { i.focus(); return toast("أدخل رقماً صحيحاً", true); } p[i.dataset.p] = +x; }
-      busy(e.currentTarget, async () => { await set(`${cBase(at)}scores/${id}`, { p, by: S.num }); toast("حُفظت الدرجات"); close(); ctx.again(); });
-    };
-  }); };
-  $("#pb", r).onclick = () => (R.length ? form("نشر الترتيب", [{ k: "n", l: "كم مركزاً يظهر للطلاب؟", t: "sel", req: 1, v: c.n || 3, o: [[3, "أول 3"], [5, "أول 5"], [10, "أول 10"], [999, "الجميع"]] }, { k: "pts", l: "إظهار الدرجات", t: "chk", v: c.pts }, { k: "end", l: "إنهاء المسابقة وإعلان الفائزين", t: "chk", v: c.st === "done" }], async v => { await upd(`${cBase(at)}comps/${id}`, { top: R.filter(x => x.r <= +v.n).map(x => ({ r: x.r, name: x.name, ...(x.s ? { s: x.s } : {}), ...(v.pts ? { p: x.p } : {}) })), n: +v.n, pts: v.pts, st: v.end ? "done" : "open" }); toast("نُشر الترتيب"); ctx.again(); }, { ok: "نشر" }) : toast("أدخل الدرجات أولاً", true));
-  $("#ed", r).onclick = () => { const s = compForm({ ...c, at }, [], ctx); $(".row", s.w).insertAdjacentHTML("afterbegin", '<button class="btn soft redt" id="dl">حذف</button>'); $("#dl", s.w).onclick = async e => { const b = e.currentTarget; if (await ask(`حذف مسابقة «${c.t}»؟`, "حذف")) busy(b, async () => { await batch([["del", `${cBase(at)}comps/${id}`], ["del", `${cBase(at)}scores/${id}`]]); audit("حذف مسابقة " + c.t); s.close(); go("club/comps"); }); }; };
-});
+export const rankList = L => `<ul class="ls">${L.map(x => `<li><span class="rk r${x.r}">${x.r}</span><div class="gr"><b class="b">${esc(x.name)}</b></div>${x.p != null ? `<b><bdi>${x.p}</bdi></b>` : ""}</li>`).join("")}</ul>`;
 
 // ---------- لوحة الشرف ----------
 const CR = { all: "الحضور والمهام معاً", att: "الحضور", tasks: "المهام" }, PER = { t: "الفصل كله", m: "هذا الشهر" };

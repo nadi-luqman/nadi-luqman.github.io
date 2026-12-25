@@ -1,7 +1,7 @@
 // الأقساط والصندوق
 import { audit, batch, get, increment, list, newRef, set, upd, where } from "./fb.js";
 import { ICONS } from "./icons.js";
-import { page } from "./nav.js";
+import { page, render, swap } from "./nav.js";
 import { S, has } from "./state.js";
 import { $, $$, D, byName, dayN, dm, dmy, en, esc, fairDue, feeInfo, iso, meetList, money, netOf, today, waLink } from "./util.js";
 import { ask, busy, empty, form, seg, sheet, tag, toast } from "./ui.js";
@@ -9,8 +9,8 @@ import { feeCard } from "./student.js";
 import { sibs, terms } from "./lead.js";
 let FT = "", FF = "all";
 const fin = () => has("finance");
-page("fees", "الأقساط", async (r, _, ctx) => {
-  const T = await terms();
+page("fees", "الأقساط", async (r, [tid], ctx) => {
+  const T = await terms(); if (tid) FT = tid;
   if (!T.length) { r.innerHTML = `<div class="card">${empty("أنشئ فصلاً أولاً.")}</div>`; return; }
   FT = T.some(t => t.id === FT) ? FT : S.term?.id || T[0].id;
   const F = (await list("fees", where("term", "==", FT))).sort(byName).map(f => ({ ...f, i: feeInfo(f) })), sum = k => F.reduce((s, f) => s + k(f), 0), L = F.filter(f => (FF === "all" ? 1 : FF === "late" ? f.i.late > 0 : f.i.rest > 0));
@@ -18,7 +18,7 @@ page("fees", "الأقساط", async (r, _, ctx) => {
   <section class="card"><div class="k3" style="margin:0"><div><b>${money(sum(f => f.net))}</b><span>المطلوب</span></div><div><b>${money(sum(f => f.paid))}</b><span>المدفوع</span></div><div><b>${money(sum(f => f.i.rest))}</b><span>الباقي</span></div></div></section>
   ${seg([["all", "الكل"], ["rest", "عليهم باقٍ"], ["late", "متأخرون"]], FF)}
   <section class="card">${L.length ? L.map(f => `<a class="lr" href="#fee/${f.id}"><div class="gr"><b>${esc(f.name)}</b><small>دفع ${money(f.paid)} من ${money(f.net)}${f.plan?.length ? "، تقسيط" : ""}</small></div>${f.i.rest ? tag(f.i.late ? "متأخر" : "باقٍ", f.i.late ? "bad" : "warn") : tag("مكتمل", "ok")}${ICONS.chev}</a>`).join("") : empty(FF === "all" ? "تظهر الأقساط بعد توزيع الطلاب على الشعب." : "لا أحد في هذه القائمة.")}</section>`;
-  $("#t", r).onchange = e => { FT = e.target.value; ctx.again(); };
+  $("#t", r).onchange = e => { swap("#fees/" + e.target.value); render(true); };
   $$("[data-seg]", r).forEach(b => (b.onclick = () => { FF = b.dataset.seg; ctx.again(); }));
 });
 page("fee", "أقساط الطالب", async (r, [id], ctx) => {

@@ -8,6 +8,30 @@ import { $, $$, esc } from "./util.js";
 export const PAGES = {};
 export const page = (k, title, f) => (PAGES[k] = { title, f });
 export const go = h => (location.hash === "#" + h ? render() : (location.hash = h));
+// لكل صفحة رقمها في سجل التصفح: يُعرف منه الرجوع من التقدّم، ومكان التمرير الذي كانت عليه
+let N = history.state?.n || 0, GUARD = null, SKIP = 0;
+const SCR = {};
+const mark = () => { if (history.state?.n === undefined) history.replaceState({ n: N }, ""); else N = history.state.n; };
+export const swap = h => history.replaceState({ n: N }, "", h);
+const PARENT = { sec: "lead", stu: "lead", meet: "lead", person: "people", fee: "fees", act: "club/acts", comp: "club/comps", term: "terms", comps: "lead" };
+let EV = 0;
+export const back = () => { const h = location.hash, ev = EV; if (N > 0) { history.back(); setTimeout(() => ev === EV && go(PARENT[h.slice(1).split("/")[0]] || (isStu() ? "home" : "lead")), 500); } else { const p = PARENT[h.slice(1).split("/")[0]] || (h.startsWith("#me") || isStu() ? "home" : "lead"); swap("#" + p); render(); } };
+export function onHash() {
+  EV++;
+  if (SKIP) { SKIP--; mark(); return; }
+  const st = history.state?.n, isBack = st !== undefined && st < N, undo = () => { SKIP++; isBack ? history.go(N - st) : history.back(); };
+  // زر الرجوع في الهاتف يغلق النافذة المفتوحة أولاً
+  if (isBack && $(".mdl")) { $$(".mdl").at(-1).remove(); return undo(); }
+  if (GUARD?.()) {
+    const to = location.hash, d = st === undefined ? 0 : st - N; undo();
+    return void ask("لديك تعديلات لم تُحفظ. هل تخرج دون حفظها؟", "خروج دون حفظ").then(ok => { if (!ok) return; GUARD = null; d ? history.go(d) : go(to.slice(1)); });
+  }
+  SCR[N] = LASTY;
+  if (st === undefined) { N++; history.replaceState({ n: N }, ""); delete SCR[N]; } else N = st;
+  render(false, isBack);
+}
+let LASTY = 0;
+addEventListener("scroll", () => (LASTY = scrollY), { passive: true });
 const tabs = () => [["home", "الرئيسية", "home"], ...(isStu() ? [["rec", "سجلي", "rec"]] : []), ["club", "الأنشطة", "award"], ["ann", "الإعلانات", "ann"], ...(isStu() ? [] : [["lead", "الإدارة", "lead"]])];
 export const initial = () => (S.me?.name || "").trim()[0] || "ل";
 const mode = () => document.documentElement.dataset.m || "auto";
@@ -24,32 +48,45 @@ function openUM() {
 }
 document.addEventListener("click", e => { if (e.target.closest("#av")) return $("#um") ? closeUM() : openUM(); if (!e.target.closest("#um")) closeUM(); });
 document.addEventListener("keydown", e => e.key === "Escape" && closeUM());
+// الشريط السفلي يُبنى مرة واحدة، ثم يتحرك مؤشره فقط
 export const drawTabs = () => {
-  const cur = location.hash.slice(1).split("/")[0] || "home", T = tabs();
-  const on = T.some(t => t[0] === cur) ? cur : ["act", "comp"].includes(cur) ? "club" : cur === "me" ? "home" : isStu() ? "rec" : "lead";
-  $("#tabs").innerHTML = T.map(([k, l, i]) => `<button data-t="${k}" aria-label="${l}" ${k === on ? 'aria-current="page"' : ""}>${ICONS[i]}<span>${l}</span>${k === "ann" && S.newAnn ? "<i></i>" : ""}</button>`).join("");
-  $$("#tabs [data-t]").forEach(b => (b.onclick = () => go(b.dataset.t)));
+  const cur = location.hash.slice(1).split("/")[0] || "home", T = tabs(), n = $("#tabs"), key = T.map(t => t[0]).join();
+  const on = T.some(t => t[0] === cur) ? cur : cur === "act" || (cur === "comp" && isStu()) ? "club" : cur === "me" ? "home" : isStu() ? "rec" : "lead";
+  if (n.dataset.k !== key) { n.dataset.k = key; n.style.setProperty("--n", T.length); n.innerHTML = '<span class="pl" aria-hidden="true"></span>' + T.map(([k, l, i]) => `<button data-t="${k}">${ICONS[i]}<span>${l}</span></button>`).join(""); $$("[data-t]", n).forEach(b => (b.onclick = () => go(b.dataset.t))); }
+  n.style.setProperty("--i", Math.max(0, T.findIndex(t => t[0] === on)));
+  $$("[data-t]", n).forEach(b => { b.toggleAttribute("aria-current", b.dataset.t === on); if (b.dataset.t === on) b.setAttribute("aria-current", "page"); });
+  dot();
 };
+export const dot = () => { const b = $('#tabs [data-t="ann"]'); if (b) b.classList.toggle("dot", !!S.newAnn); };
 let tok = 0;
-export async function render(quiet) {
+export async function render(quiet, isBack) {
+  mark();
   const [k, ...a] = decodeURIComponent(location.hash.slice(1) || "home").split("/"), P = PAGES[k] || PAGES.home, my = ++tok, m = $("#main");
+  if (!quiet) GUARD = null;
   $$(".mdl").forEach(x => x.remove());
   const root = tabs().some(t => t[0] === k) || k === "" || !PAGES[k];
-  const head = (t, s = "") => {
+  let H = [P.title, ""];
+  const head = () => {
+    const [t, s] = H;
     $("#top").innerHTML = `${root ? "" : `<button class="ib" id="bk" aria-label="رجوع"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>`}<button class="lgb" id="lg" aria-label="الرئيسية"><img src="logo.svg" alt="شعار نادي لقمان"></button><h1>${esc(t)}${s ? `<small>${esc(s)}</small>` : ""}</h1><button class="av" id="av" aria-haspopup="menu" aria-expanded="false" aria-label="حسابك">${esc(initial())}</button>`;
     $("#lg").onclick = () => go("home");
-    if (!root) $("#bk").onclick = () => (history.length > 1 ? history.back() : go("home"));
+    if (!root) $("#bk").onclick = back;
   };
-  head(P.title);
   drawTabs();
-  if (!quiet) { m.innerHTML = '<div class="sk"></div><div class="sk"></div>'; scrollTo(0, 0); }
+  // الصفحة القديمة تبقى حتى تجهز الجديدة، ولا يظهر الهيكل إلا إذا تأخرت
+  const slow = quiet ? 0 : setTimeout(() => { if (my === tok) { head(); m.innerHTML = '<div class="sk"></div><div class="sk"></div>'; scrollTo(0, 0); } }, m.firstChild ? 220 : 0);
   try {
     const box = document.createElement("div");
     box.style.display = "contents";
-    await P.f(box, a, { head: (t, s) => my === tok && head(t, s), again: () => render(true) });
-    if (my === tok) { const y = scrollY; m.replaceChildren(box); if (quiet) scrollTo(0, y); }
+    await P.f(box, a, { head: (t, s) => { H = [t, s]; if (box.isConnected && my === tok) head(); }, again: () => render(true), guard: f => (GUARD = f) });
+    clearTimeout(slow);
+    if (my !== tok) return;
+    const y = scrollY; head(); m.replaceChildren(box);
+    scrollTo(0, quiet ? y : isBack ? SCR[N] || 0 : 0); LASTY = scrollY;
+    if (!quiet) { m.classList.remove("in"); void m.offsetWidth; m.classList.add("in"); }
   } catch (e) {
+    clearTimeout(slow);
     console.error(e);
-    if (my === tok) m.innerHTML = `<div class="card empty"><i aria-hidden="true"></i><p>${e?.code === "permission-denied" ? "هذه الصفحة ليست ضمن صلاحياتك." : "تعذّر تحميل الصفحة. تأكد من الإنترنت."}</p><button class="btn soft mt" onclick="location.reload()">إعادة المحاولة</button></div>`;
+    if (my === tok) { head(); m.innerHTML = `<div class="card empty"><i aria-hidden="true"></i><p>${e?.code === "permission-denied" ? "هذه الصفحة ليست ضمن صلاحياتك." : "تعذّر تحميل الصفحة. تأكد من الإنترنت."}</p><button class="btn soft mt" onclick="location.reload()">إعادة المحاولة</button></div>`; }
   }
 }

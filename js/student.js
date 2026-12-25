@@ -7,6 +7,7 @@ import { $, $$, alertsOf, dayN, dm, esc, feeInfo, inDays, meetList, money, nextM
 import { busy, empty, form, oops, tag, toast } from "./ui.js";
 import { quranCard, weekPlan } from "./plan.js";
 import { honorCard } from "./club.js";
+import { homeComps } from "./comps.js";
 export const heroTop = (t, s) => `<div class="hh"><div><h2>${esc(t)}</h2><p>${s}</p></div></div>`;
 export const dayBox = m => `<div class="day"><b>${+m.d.slice(8)}</b><span>${dayN(m.d)}</span></div>`;
 export const topics = m => (m.tp?.length ? `<ol class="tl">${m.tp.map(x => `<li><time>${x.f ? span(x.f, x.t) : ""}</time><div><b>${esc(x.n)}</b>${x.x ? `<small>${esc(x.x)}</small>` : ""}</div></li>`).join("")}</ol>` : "");
@@ -23,13 +24,13 @@ export async function studentHome(r, ctx) {
   ctx.head("أهلاً " + first, new Date().getHours() < 12 ? "صباح الخير" : "مساء الخير");
   if (!L.sec) { r.innerHTML = `<section class="hero"><img class="fth" src="feather.svg" alt="">${heroTop(S.me.name, "رقمك في نادي لقمان <bdi>" + S.num + "</bdi>")}</section><div class="card">${empty(S.me.status === "احتياط" ? "أنت على قائمة الاحتياط. سنخبرك عند توفر مكان." : "لم تُوزَّع على شعبة بعد. ستظهر لقاءاتك هنا.")}</div>`; return; }
   const n = nextMeet(L.meets), t = today(), open = L.tasks.filter(k => L.st?.k?.[k.id] !== "ok" && k.due >= t), late = L.tasks.filter(k => !L.st?.k?.[k.id] && k.due < t).slice(-2), al = alertsOf(L.o);
-  const [wp, hn] = await Promise.all([weekPlan(L.sec, S.term), get(`sections/${S.me.sec}/x/honor`)]);
+  const [wp, hn, cp] = await Promise.all([weekPlan(L.sec, S.term), S.term?.honor === false ? null : get(`sections/${S.me.sec}/x/honor`), homeComps().catch(() => "")]);
   const link = n?.k === "on" && (n.link || L.sec.link);
   r.innerHTML = `<section class="hero"><img class="fth" src="feather.svg" alt="">${heroTop(S.me.name, `${esc(L.sec.name)}${L.sec.supNames ? "، المشرف " + esc(L.sec.supNames) : ""}`)}
     <div class="hs"><div><b>${L.o.came} <i>من ${L.o.n}</i></b><span>لقاء حضره</span></div><div><b><bdi>${S.num}</bdi></b><span>رقمك في نادي لقمان</span></div></div></section>
   ${al.map(a => `<div class="al ${a[0]}">${ICONS.warn}<span>${a[1]}</span></div>`).join("")}
   ${n ? `<section class="card"><div class="mr">${dayBox(n)}<div><div class="mut sm">اللقاء القادم، ${inDays(n.d)}</div><h2>${KIND[n.k]}، ${span(n.f, n.t)}</h2></div></div>${topics(n) || '<p class="mut sm mt">سيظهر برنامج اللقاء هنا قبل موعده.</p>'}${link ? `<a class="btn mt" href="${esc(link)}" target="_blank" rel="noopener">دخول اللقاء</a>` : ""}</section>` : `<section class="card">${empty("لا يوجد لقاء قادم.")}</section>`}
-  ${open.length || late.length ? `<section class="card"><h2>مهام الأسبوع</h2><ul class="ls">${[...late, ...open].map(k => { const s = L.st?.k?.[k.id]; return `<li><div class="gr"><b class="b">${esc(k.n)}</b><small>${k.due < t ? "انتهى موعدها " : "حتى " + dayN(k.due) + " "}${dm(k.due)}</small></div>${s === "done" ? `<button class="btn soft s" data-k="${k.id}" data-u="1">بانتظار الاعتماد</button>` : `<button class="btn s" data-k="${k.id}">أتممتها</button>`}</li>`; }).join("")}</ul></section>` : ""}
+  ${cp}${open.length || late.length ? `<section class="card"><h2>مهام الأسبوع</h2><ul class="ls">${[...late, ...open].map(k => { const s = L.st?.k?.[k.id]; return `<li><div class="gr"><b class="b">${esc(k.n)}</b><small>${k.due < t ? "انتهى موعدها " : "حتى " + dayN(k.due) + " "}${dm(k.due)}</small></div>${s === "done" ? `<button class="btn soft s" data-k="${k.id}" data-u="1">بانتظار الاعتماد</button>` : `<button class="btn s" data-k="${k.id}">أتممتها</button>`}</li>`; }).join("")}</ul></section>` : ""}
   ${wp ? `<a class="card" style="color:inherit;text-decoration:none" href="#plan/${L.sec.term}/${S.me.sec}"><div class="mut sm">خطة هذا الأسبوع</div><b>${esc([wp.v, wp.q].filter(Boolean).join("، "))}</b></a>` : ""}${hn?.list?.length ? honorCard(hn) : ""}
   <button class="btn soft" id="msg">${ICONS.notes}ملاحظة للمشرف أو الإدارة</button>`;
   $$("[data-k]", r).forEach(b => (b.onclick = () => busy(b, async () => { await upd(`sections/${S.me.sec}/st/${S.num}`, { ["k." + b.dataset.k]: b.dataset.u ? "" : "done", last: b.dataset.k }); toast(b.dataset.u ? "تم التراجع" : "أحسنت. سيعتمدها المشرف"); ctx.again(); })));

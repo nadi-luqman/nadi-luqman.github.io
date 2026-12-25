@@ -20,9 +20,10 @@ page("plan", "خطة الفصل", async (r, [tid, sid], ctx) => {
   const ed = t.st !== "closed" && (sid ? !isStu() && can(sec) : mgr()), now = weekOf(t, today());
   ctx.head("خطة الفصل", sec?.name || t.name);
   r.innerHTML = `<p class="mut sm">${sid ? (ed ? "الخطة العامة تظهر باهتة داخل الخانات. اكتب فوقها لتغييرها لشعبتك فقط." : "القيمة والسورة لكل أسبوع.") : "القيمة والسورة لكل أسبوع. تصل كل الشعب، ويستطيع المشرف تعديلها لشعبته."}</p><section class="card">${weeks(t).map(w => `<div class="wk ${w.n === now ? "now" : ""}"><div class="bt"><b>الأسبوع ${w.n}</b><span class="mut sm"><bdi>${dm(w.a)}</bdi> إلى <bdi>${dm(w.z)}</bdi></span></div>${ed ? rowEd(w.n, (sid ? own : base)?.w?.[w.n] || {}, sid && base?.w?.[w.n]) : rowRo(planOf(base, own, w.n))}</div>`).join("")}</section>${ed ? '<button class="btn svb" id="sv">حفظ الخطة</button>' : ""}`;
+  let dirty = false; if (ed) { r.addEventListener("input", () => (dirty = true)); ctx.guard(() => dirty); }
   if (ed) $("#sv", r).onclick = e => busy(e.currentTarget, async () => {
     const w = {}; for (const i of $$("[data-w]", r)) { const x = i.value.trim(); if (x) (w[i.dataset.w] ||= {})[i.dataset.k] = x; }
-    await set(sid ? `sections/${sid}/x/plan` : "plans/" + tid, { w }); toast("حُفظت الخطة"); ctx.again();
+    await set(sid ? `sections/${sid}/x/plan` : "plans/" + tid, { w }); dirty = false; toast("حُفظت الخطة"); ctx.again();
   });
 });
 export async function weekPlan(sec, term, d = today()) {

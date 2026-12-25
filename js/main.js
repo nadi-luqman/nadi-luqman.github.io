@@ -2,10 +2,11 @@
 import { EmailAuthProvider, onAuthStateChanged, reauthenticateWithCredential, signOut, updatePassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { add, count, auth, clearCache, get, list, upd, where, del } from "./fb.js";
 import { ICONS } from "./icons.js";
-import { go, leave, modeSeg, page, render, setMode } from "./nav.js";
+import { dot, go, leave, modeSeg, page, onHash, render, setMode } from "./nav.js";
 import { fonts, im, sendCanvas, shrink } from "./image.js";
 import "./club.js";
 import "./plan.js";
+import { syncAll } from "./comps.js";
 import { DEFAULTS, ROLES, S, canLead, has, isStu, mgr, seeAll } from "./state.js";
 import { $, $$, addDays, byName, dm, esc, today } from "./util.js";
 import { ask, busy, empty, fileIn, form, sheet, tag, toast } from "./ui.js";
@@ -42,7 +43,7 @@ async function anns() {
 }
 page("ann", "الإعلانات", async (r, _, ctx) => {
   const L = await anns(), secs = isStu() ? [] : seeAll() || has("media") ? (S.term ? await list("sections", where("term", "==", S.term.id)) : []) : await mySections(), all = mgr() || has("media"), can = all || (!isStu() && !seeAll() && secs.length), nm = id => (id === "all" ? "كل النادي" : secs.find(s => s.id === id)?.name || "الشعبة");
-  LS.s("lq_ann", L[0]?.d + L[0]?.id); S.newAnn = false;
+  LS.s("lq_ann", L[0]?.d + L[0]?.id); S.newAnn = false; dot();
   r.innerHTML = `${can ? '<button class="btn" id="n">إعلان جديد</button>' : ""}${L.length ? L.map(a => `<article class="card">${a.img ? `<img src="${esc(a.img)}" alt="" style="display:block;width:100%;border-radius:16px;margin-bottom:12px">` : ""}<h2>${esc(a.t)}</h2><p style="white-space:pre-line">${esc(a.b)}</p><p class="mut sm mt">${isStu() ? "" : nm(a.to) + "، "}<bdi>${dm(a.d)}</bdi>${a.end && a.end < today() ? "، انتهى" : ""}</p>${all || a.by === S.num ? `<button class="link" data-e="${a.id}">تعديل</button>` : ""}</article>`).join("") : `<div class="card">${empty("لا توجد إعلانات.")}</div>`}`;
   const ed = a => { const s = form(a ? "تعديل الإعلان" : "إعلان جديد", [{ k: "t", l: "العنوان", req: 1, v: a?.t, max: 100 }, { k: "b", l: "النص", t: "area", req: 1, rows: 5, max: 2000, v: a?.b }, { k: "to", l: "لمن؟", t: "sel", req: 1, v: a?.to, o: [...(all ? [["all", "كل النادي"]] : []), ...secs.map(x => [x.id, x.name])] }, { k: "end", l: "يختفي بعد", t: "date", v: a ? a.end : addDays(today(), 14) }], async (v, w) => { const f = $("#im", w).files[0], d = { ...v, img: f ? await shrink(f) : $("#rmi", w)?.checked ? "" : a?.img || "" }; const { to, ...x } = d, at = z => (z === "all" ? "ann" : `sections/${z}/ann`); if (a && a.to === to) await upd(`${at(to)}/${a.id}`, x); else { await add(at(to), { ...x, d: a?.d || today(), by: a?.by || S.num }); if (a) await del(`${at(a.to)}/${a.id}`); } toast(a ? "حُفظ التعديل" : "نُشر الإعلان"); ctx.again(); }, { ok: a ? "حفظ" : "نشر", onDel: a && (async () => { if (!(await ask("حذف هذا الإعلان؟", "حذف"))) return false; await del(`${a.to === "all" ? "ann" : `sections/${a.to}/ann`}/${a.id}`); ctx.again(); }) }); $(".fs", s.w).insertAdjacentHTML("beforeend", `<div class="f"><label>صورة <i class="opt">اختياري</i></label>${fileIn("im", "image/*", "اختيار صورة")}${a?.img ? '<label class="chk"><input type="checkbox" id="rmi"><span>إزالة الصورة الحالية</span></label>' : ""}</div>`); };
   if (can) $("#n", r).onclick = () => ed();
@@ -78,7 +79,7 @@ function install() {
 }
 function tour() {
   location.hash = "home";
-  const T = [["", "أهلاً بك في نادي لقمان", "جولة قصيرة على أهم الأماكن."], ['[data-t="home"]', "الرئيسية", isStu() ? "اللقاء القادم وبرنامجه، ومهام الأسبوع، وملاحظاتكم للمشرف أو الإدارة." : "شعبتك ولقاؤها القادم، وما ينتظر منك تسجيلاً."], ['[data-t="rec"]', "سجلي", "الحضور والأقساط والمهام وملاحظات المشرف."], ['[data-t="lead"]', "الإدارة", "الفصول والأعضاء والمالية، حسب صلاحيتك."], ['[data-t="ann"]', "الإعلانات", "كل جديد في النادي وفي الشعبة."], ['[data-t="club"]', "الأنشطة", "الأنشطة والمسابقات ولوحة الشرف."], ["#av", "حسابك", "بطاقتك، والوضع الداكن، وكلمة السر، وتسجيل الخروج."]].filter(t => !t[0] || $(t[0]));
+  const T = [["", "أهلاً بك في نادي لقمان", "جولة قصيرة على أهم الأماكن."], ['[data-t="home"]', "الرئيسية", isStu() ? "اللقاء القادم وبرنامجه، ومهام الأسبوع، وملاحظاتكم للمشرف أو الإدارة." : "شعبتك ولقاؤها القادم، وما ينتظر منك تسجيلاً."], ['[data-t="rec"]', "سجلي", "الحضور والأقساط والمهام وملاحظات المشرف."], ['[data-t="lead"]', "الإدارة", "الفصل وشعبه وإعداداته، والأعضاء والمالية، حسب صلاحيتك."], ['[data-t="ann"]', "الإعلانات", "كل جديد في النادي وفي الشعبة."], ['[data-t="club"]', "الأنشطة", "الأنشطة والمسابقات ولوحة الشرف."], ["#av", "حسابك", "بطاقتك، والوضع الداكن، وكلمة السر، وتسجيل الخروج."]].filter(t => !t[0] || $(t[0]));
   const w = document.createElement("div"); w.className = "tour"; let i = 0; document.body.append(w); LS.s("lq_tour_" + S.num, "1");
   const d = () => { const [q, t, b] = T[i], e = q && $(q)?.getBoundingClientRect(); w.innerHTML = `<div class="ho" style="${e ? `left:${e.left - 4}px;top:${e.top - 4}px;width:${e.width + 8}px;height:${e.height + 8}px` : "left:50%;top:40%;width:0;height:0"}"></div><div class="tb" role="dialog" aria-label="${t}" style="${e && e.top < innerHeight / 2 ? `top:${e.bottom + 20}px` : `bottom:${e ? innerHeight - e.top + 20 : innerHeight / 2 - 80}px`}"><h3>${t}</h3><p>${b}</p><div class="row"><button class="btn soft" data-q>إنهاء</button>${i < T.length - 1 ? '<button class="btn" data-n>التالي</button>' : ""}</div></div>`; $("[data-q]", w).onclick = () => w.remove(); if ($("[data-n]", w)) $("[data-n]", w).onclick = () => (i++, d()); };
   setTimeout(d, 60);
@@ -94,17 +95,18 @@ async function enter(u) {
     if (!a) { await signOut(auth); toast("أُعيد تعيين حسابك. فعّله من جديد", true); return; }
     S.user = u; S.num = a.num;
     const [me, set, T] = await Promise.all([get("people/" + a.num), get("settings/main"), list("terms")]);
-    S.me = me; S.set = { ...DEFAULTS, ...set, alerts: { ...DEFAULTS.alerts, ...set?.alerts } }; S.term = T.find(t => t.st === "open") || null;
+    S.me = me; S.term = T.find(t => t.st === "open") || null; S.set = { ...DEFAULTS, ...set, alerts: { ...DEFAULTS.alerts, ...S.term?.alerts } };
     $("#boot")?.remove(); $("#auth").hidden = true; $("#auth").innerHTML = ""; $("#app").hidden = false;
     await render();
-    anns().then(l => { if (l[0] && LS.g("lq_ann") !== l[0].d + l[0].id && !location.hash.startsWith("#ann")) { S.newAnn = true; $('[data-t="ann"]')?.insertAdjacentHTML("beforeend", "<i></i>"); } }).catch(() => {});
+    syncAll().catch(() => {});
+    anns().then(l => { if (l[0] && LS.g("lq_ann") !== l[0].d + l[0].id && !location.hash.startsWith("#ann")) { S.newAnn = true; dot(); } }).catch(() => {});
     if (!LS.g("lq_tour_" + S.num) && !window.__notour) setTimeout(tour, 500);
   } catch (e) { console.error(e); $("#boot")?.remove(); $("#app").hidden = false; $("#main").innerHTML = '<div class="card empty"><p>تعذّر الاتصال. تأكد من الإنترنت.</p><button class="btn mt" onclick="location.reload()">إعادة المحاولة</button></div>'; }
 }
 window.__enter = enter;
 // الأجهزة الضعيفة: بطاقات سادة بالألوان نفسها بدل الزجاج
 if ((navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2 && /Android/.test(navigator.userAgent))) document.documentElement.classList.add("lite");
-addEventListener("hashchange", () => S.user && render());
+addEventListener("hashchange", () => S.user && onHash());
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && S.user && Date.now() - (S.hid || Date.now()) > 300000 && !$(".mdl,.tour")) { clearCache(); if (!location.hash.startsWith("#meet")) render(true); } else S.hid = Date.now(); });
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 onAuthStateChanged(auth, enter);

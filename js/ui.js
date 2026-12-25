@@ -58,6 +58,7 @@ export const form = (title, fields, onSave, { ok = "حفظ", top = "", onDel, de
 });
 export const fileIn = (id, accept, t) => `<label class="btn soft fin"><input id="${id}" type="file" accept="${accept}"><span>${t}</span></label>`;
 addEventListener("change", e => { if (e.target.closest?.(".fin") && e.target.files[0]) e.target.nextElementSibling.textContent = e.target.files[0].name; });
+export const sw = (k, on, t, s = "") => `<div class="swr"><div class="gr"><b class="b">${t}</b>${s ? `<small>${s}</small>` : ""}</div><button type="button" class="tg" role="switch" aria-checked="${!!on}" data-tg="${k}" aria-label="${esc(t)}"></button></div>`;
 export const empty = (t, b = "") => `<div class="empty"><i aria-hidden="true"></i><p>${esc(t)}</p>${b}</div>`;
 export const seg = (items, on, attr = "data-seg") => `<div class="seg" role="tablist">${items.map(([k, l]) => `<button role="tab" ${attr}="${k}" aria-selected="${k === on}">${esc(l)}</button>`).join("")}</div>`;
 export const tag = (t, c = "") => `<span class="tag ${c}">${esc(t)}</span>`;
