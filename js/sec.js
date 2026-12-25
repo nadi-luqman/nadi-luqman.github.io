@@ -1,0 +1,214 @@
+// الشعبة: اللقاءات والمحاور والحضور والمهام والطلاب والرسائل
+import { audit, batch, deleteField, get, list, orderBy, limit, serverTimestamp, set, upd, where, del, add } from "./fb.js";
+import { ICONS } from "./icons.js";
+import { go, page } from "./nav.js";
+import { CAME, DAYS, KIND, S, SST, ST, mgr, seeAll } from "./state.js";
+import { $, $$, D, addDays, alertsOf, buildMeets, byName, cnt, dayN, dm, esc, hm, inDays, meetList, mins, nextMeet, span, stats, toHM, today, uid, waLink } from "./util.js";
+import { ask, busy, check, empty, field, form, oops, seg, sheet, tag, toast, vals } from "./ui.js";
+import { dayBox, heroTop, recCard, taskList } from "./student.js";
+import { planOf, qForm, quranCard, weekOf, weekPlan } from "./plan.js";
+
+export async function mySections() {
+  const A = await list("sections", where("staff", "array-contains", S.num), where("open", "==", true));
+  const B = await list("sections", where("sub.num", "==", S.num), where("open", "==", true));
+  return [...A, ...B.filter(s => !A.some(a => a.id === s.id) && Date.now() >= s.sub.a && Date.now() < s.sub.z)];
+}
+export const termOf = async sec => (S.term?.id === sec.term ? S.term : await get("terms/" + sec.term));
+export const roster = async sid => (await list(`sections/${sid}/st`)).filter(s => s.on !== false).sort(byName);
+export async function loadSec(sid) {
+  const sec = await get("sections/" + sid);
+  const [x, term] = await Promise.all([get(`sections/${sid}/x/meets`), termOf(sec)]);
+  return { sec, term, x, meets: meetList(x, term?.hol) };
+}
+const isSup = sec => mgr() || (sec.sups || []).includes(S.num);
+export const can = sec => mgr() || (sec.open && ((sec.staff || []).includes(S.num) || sec.sub?.num === S.num));
+export const undone = L => L.meets.filter(m => !m.off && !m.done && (m.d < today() || (m.d === today() && m.f <= new Date().toTimeString().slice(0, 5))));
+
+const meetRow = (sid, m) => `<a class="lr" href="#meet/${sid}/${m.id}">${dayBox(m)}<div class="gr"><b>${KIND[m.k]}، ${span(m.f, m.t)}</b><small>${m.off ? "" : m.tp?.length ? esc(m.tp.map(t => t.n).join("، ")) : "لم تُكتب المحاور بعد"}</small></div>${m.off ? tag("ملغى", "warn") : m.done ? tag("مسجّل", "ok") : m.d < today() ? tag("بلا حضور", "bad") : ""}</a>`;
+
+page("sec", "الشعبة", async (r, [sid, tab = "meets"], ctx) => {
+  const L = await loadSec(sid), { sec, term } = L;
+  ctx.head(sec.name, `${term?.name || ""}${sec.supNames ? "، " + sec.supNames : ""}`);
+  r.innerHTML = seg([["meets", "اللقاءات"], ["st", "الطلاب"], ["tasks", "المهام"], ["msgs", "الرسائل"], ["more", "المزيد"]], tab) + '<div id="b" class="gap" style="gap:14px"></div>';
+  $$("[data-seg]", r).forEach(b => (b.onclick = () => { history.replaceState(null, "", `#sec/${sid}/${b.dataset.seg}`); ctx.again(); }));
+  const b = $("#b", r);
+  if (tab === "meets") {
+    const t = today(), up = L.meets.filter(m => m.d >= t), past = L.meets.filter(m => m.d < t).reverse(), miss = undone(L);
+    b.innerHTML = `${miss.length && can(sec) ? `<div class="al warn">${ICONS.warn}<span>${cnt(miss.length, "لقاء", "لقاءان", "لقاءات", "لقاءً")} بلا تسجيل حضور</span></div>` : ""}
+    ${can(sec) ? `<div class="row" style="margin:0"><button class="btn" id="add">إضافة لقاء</button>${isSup(sec) ? '<button class="btn soft" id="sch">جدول الدوام</button>' : ""}</div>` : ""}
+    <section class="card"><h2>القادمة</h2>${up.length ? up.slice(0, 6).map(m => meetRow(sid, m)).join("") + (up.length > 6 ? `<details><summary class="link" style="padding-top:10px">${up.length - 6} لقاءات أخرى</summary>${up.slice(6).map(m => meetRow(sid, m)).join("")}</details>` : "") : empty(sec.days?.length ? "لا لقاءات قادمة في هذا الفصل." : "حدّد جدول الدوام لتظهر اللقاءات.")}</section>
+    ${past.length ? `<section class="card"><h2>السابقة</h2>${past.map(m => meetRow(sid, m)).join("")}</section>` : ""}`;
+    if ($("#add", b)) $("#add", b).onclick = () => form("لقاء إضافي", [{ k: "d", l: "التاريخ", t: "date", req: 1, v: t }, { k: "k", l: "النوع", t: "sel", req: 1, o: Object.entries(KIND) }, { k: "f", l: "من", t: "time", req: 1, v: "10:00", half: 1 }, { k: "t", l: "إلى", t: "time", req: 1, v: "11:00", half: 1 }], async v => {
+      if (v.t <= v.f) return toast("وقت النهاية يجب أن يكون بعد البداية", true), false;
+      let id = `${v.d}_${v.k}`; while (L.x?.m?.[id]) id += "x";
+      await set(`sections/${sid}/x/meets`, { m: { [id]: { ...v, x: 1 } } }, { merge: true }); toast("أُضيف اللقاء"); ctx.again();
+    });
+    if ($("#sch", b)) $("#sch", b).onclick = () => schedule(L, ctx.again);
+  }
+  if (tab === "st") {
+    const R = await roster(sid);
+    b.innerHTML = R.length ? `<section class="card">${R.map(s => { const o = stats(s, L.meets), a = alertsOf(o); return `<a class="lr" href="#stu/${sid}/${s.num}"><div class="gr"><b>${esc(s.name)}</b><small>${esc(s.grade ? "الصف " + s.grade : "")}${o.n ? `${s.grade ? "، " : ""}حضر ${o.came} من ${o.n}` : ""}</small></div>${a.length ? tag(cnt(a.length, "تنبيه", "تنبيهان", "تنبيهات", "تنبيهاً"), a[0][0]) : ""}${ICONS.chev}</a>`; }).join("")}</section>` : `<div class="card">${empty("لا يوجد طلاب في الشعبة بعد.")}</div>`;
+  }
+  if (tab === "tasks") {
+    const [R, tk] = await Promise.all([roster(sid), get(`sections/${sid}/x/tasks`)]), T = taskList(tk).reverse();
+    const wait = T.flatMap(k => R.filter(s => s.k?.[k.id] === "done").map(s => [k, s]));
+    b.innerHTML = `${can(sec) ? '<button class="btn" id="nt">مهمة جديدة</button>' : ""}
+    ${wait.length ? `<section class="card"><h2>بانتظار اعتمادك</h2><ul class="ls">${wait.map(([k, s]) => `<li><div class="gr"><b class="b">${esc(s.name)}</b><small>${esc(k.n)}</small></div>${can(sec) ? `<button class="btn soft s" data-no="${k.id}|${s.num}">إعادة</button><button class="btn s" data-ok="${k.id}|${s.num}">اعتماد</button>` : ""}</li>`).join("")}</ul></section>` : ""}
+    <section class="card"><h2>كل المهام</h2>${T.length ? T.map(k => { const G = k.to?.length ? R.filter(s => k.to.includes(s.num)) : R, n = G.filter(s => s.k?.[k.id] === "ok").length; return `<button class="lr" data-tk="${k.id}"><div class="gr"><b>${esc(k.n)}</b><small>حتى ${dayN(k.due)} <bdi>${dm(k.due)}</bdi>${k.to?.length ? "، لطلاب محددين" : ""}</small></div>${tag(`${n} من ${G.length}`, n === G.length && n ? "ok" : "")}${ICONS.chev}</button>`; }).join("") : empty("لا توجد مهام بعد.")}</section>`;
+    const mark = (x, v) => { const [k, n] = x.split("|"); return upd(`sections/${sid}/st/${n}`, { ["k." + k]: v, last: k }); };
+    $$("[data-ok]", b).forEach(e => (e.onclick = () => busy(e, async () => { await mark(e.dataset.ok, "ok"); toast("اعتُمدت"); ctx.again(); })));
+    $$("[data-no]", b).forEach(e => (e.onclick = () => busy(e, async () => { await mark(e.dataset.no, ""); toast("أُعيدت للطالب"); ctx.again(); })));
+    const edit = k => form(k ? "تعديل المهمة" : "مهمة جديدة", [{ k: "n", l: "المهمة", req: 1, v: k?.n, max: 160 }, { k: "due", l: "آخر موعد", t: "date", req: 1, v: k?.due || addDays(today(), 7) }], async (v, w) => {
+      const to = $$("[data-n]:checked", w).map(i => i.dataset.n), id = k?.id || uid();
+      await set(`sections/${sid}/x/tasks`, { t: { [id]: { n: v.n, due: v.due, to: to.length === R.length ? [] : to } } }, { merge: true }); toast("حُفظت المهمة"); ctx.again();
+    }, { top: "", onDel: k && (async () => { if (!(await ask("حذف هذه المهمة؟", "حذف"))) return false; await upd(`sections/${sid}/x/tasks`, { ["t." + k.id]: deleteField() }); ctx.again(); }) });
+    const withPick = k => { const s = edit(k); $(".fs", s.w).insertAdjacentHTML("beforeend", `<details class="f" style="flex:1 1 100%" ${k?.to?.length ? "open" : ""}><summary class="link">لطلاب محددين فقط</summary><small>اترك الكل بلا تحديد لتكون المهمة للشعبة كلها.</small>${R.map(x => `<label class="chk"><input type="checkbox" data-n="${x.num}" ${k?.to?.includes(x.num) ? "checked" : ""}><span>${esc(x.name)}</span></label>`).join("")}</details>`); };
+    if ($("#nt", b)) $("#nt", b).onclick = () => withPick();
+    $$("[data-tk]", b).forEach(e => (e.onclick = () => { const k = T.find(x => x.id === e.dataset.tk), G = k.to?.length ? R.filter(s => k.to.includes(s.num)) : R; sheet(k.n, `<ul class="ls">${G.map(s => `<li><div class="gr">${esc(s.name)}</div>${can(sec) ? `<label class="chk"><input type="checkbox" data-s="${s.num}" ${s.k?.[k.id] === "ok" ? "checked" : ""}><span>معتمدة</span></label>` : s.k?.[k.id] === "ok" ? tag("معتمدة", "ok") : ""}</li>`).join("")}</ul>${can(sec) ? '<div class="row"><button class="btn soft" id="ed">تعديل المهمة</button><button class="btn" data-x>تم</button></div>' : ""}`, (w, close) => { $$("[data-s]", w).forEach(i => (i.onchange = () => mark(k.id + "|" + i.dataset.s, i.checked ? "ok" : "").catch(e => { i.checked = !i.checked; oops(e); }))); if ($("#ed", w)) $("#ed", w).onclick = () => { close(); withPick(k); }; $("[data-x].btn", w)?.addEventListener("click", ctx.again); }); }));
+  }
+  if (tab === "more") {
+    const row = (h, ic, t, d) => `<a class="lr" href="#${h}"><span class="ic">${ICONS[ic]}</span><div class="gr"><b>${t}</b><small>${d}</small></div>${ICONS.chev}</a>`;
+    b.innerHTML = `<section class="card">${row(`plan/${sec.term}/${sid}`, "plan", "خطة الفصل", "القيمة والسورة لكل أسبوع")}${row(`quran/${sid}`, "notes", "متابعة الحفظ", "تسميع كل طالب ومستواه")}${row(`report/${sid}/all`, "report", "التقارير", "أسبوعي وشهري وللفصل كله")}${row("club/honor", "award", "لوحة الشرف", "المتميزون في الحضور والمهام")}${row("club/comps", "trophy", "المسابقات", "الدرجات والترتيب")}</section>`;
+  }
+  if (tab === "msgs") {
+    const M = await list(`sections/${sid}/msgs`, orderBy("at", "desc"), limit(60));
+    b.innerHTML = M.length ? `<section class="card"><ul class="ls">${M.map(msgRow).join("")}</ul></section>` : `<div class="card">${empty("لا توجد رسائل من الأهل.")}</div>`;
+    if (can(sec)) M.filter(m => !m.seen).forEach(m => upd(`sections/${sid}/msgs/${m.id}`, { seen: true }).catch(() => {}));
+  }
+});
+export const msgRow = m => `<li><div class="gr"><b class="b">أهل ${esc(m.name)}</b>${m.seen ? "" : " " + tag("جديدة", "ok")}<div style="white-space:pre-line">${esc(m.t)}</div><small>${m.at?.toDate ? m.at.toDate().toLocaleDateString("en-GB") : ""}</small></div></li>`;
+
+// جدول الدوام: لكل يوم نوعه ووقته، ثم تُولّد اللقاءات القادمة
+export function schedule(L, after) {
+  const { sec, term } = L, sid = sec.id;
+  let days = structuredClone(sec.days || []);
+  sheet("جدول الدوام", `<p class="mut sm">تُضاف لقاءات الفصل تلقائياً حسب هذا الجدول. ما سُجّل حضوره أو كُتبت محاوره لا يتغير.</p><div id="ds"></div><button class="btn soft mt" id="ad">إضافة يوم</button>${field({ k: "link", l: "رابط اللقاء الإلكتروني", v: sec.link, ph: "https://", h: "يظهر للطالب زر «دخول اللقاء» في اللقاءات الإلكترونية." })}<div class="row"><button class="btn" id="sv">حفظ الجدول</button></div>`, (w, close) => {
+    const draw = () => { $("#ds", w).innerHTML = days.map((d, i) => `<div class="tpe"><div class="fs"><div class="f half" style="margin:0"><label for="d${i}">اليوم</label><select id="d${i}" data-i="${i}" data-k="d">${[6, 0, 1, 2, 3, 4, 5].map(n => `<option value="${n}" ${n === d.d ? "selected" : ""}>${DAYS[n]}</option>`).join("")}</select></div><div class="f half" style="margin:0"><label for="k${i}">النوع</label><select id="k${i}" data-i="${i}" data-k="k">${Object.entries(KIND).map(([k, l]) => `<option value="${k}" ${k === d.k ? "selected" : ""}>${l}</option>`).join("")}</select></div><div class="f half"><label for="a${i}">من</label><input id="a${i}" type="time" value="${d.f}" data-i="${i}" data-k="f"></div><div class="f half"><label for="b${i}">إلى</label><input id="b${i}" type="time" value="${d.t}" data-i="${i}" data-k="t"></div></div><button class="link" data-rm="${i}">حذف هذا اليوم</button></div>`).join("") || `<p class="mut mt">لا توجد أيام بعد.</p>`;
+      $$("[data-i]", w).forEach(e => (e.onchange = () => (days[e.dataset.i][e.dataset.k] = e.dataset.k === "d" ? +e.value : e.value)));
+      $$("[data-rm]", w).forEach(e => (e.onclick = () => (days.splice(e.dataset.rm, 1), draw()))); };
+    draw();
+    $("#ad", w).onclick = () => { days.push({ d: 6, k: days.length ? "on" : "in", f: days.length ? "17:00" : "10:00", t: days.length ? "18:00" : "13:00" }); draw(); };
+    $("#sv", w).onclick = e => {
+      if (days.some(d => d.t <= d.f)) return toast("وقت النهاية يجب أن يكون بعد البداية", true);
+      if (new Set(days.map(d => d.d + d.k)).size < days.length) return toast("يوجد يوم مكرر بالنوع نفسه", true);
+      const link = $("[name=link]", w).value.trim();
+      if (link && !/^https:\/\//.test(link)) return toast("الرابط يجب أن يبدأ بـ https://", true);
+      busy(e.currentTarget, async () => { await saveSchedule(sid, term, { ...sec, days }, L.x?.m, { days, link }); toast("حُفظ الجدول"); close(); after(); });
+    };
+  });
+}
+export const saveSchedule = (sid, term, sec, old, extra) => batch([...(extra ? [["upd", "sections/" + sid, extra]] : []), ["set", `sections/${sid}/x/meets`, { m: buildMeets(term, sec, old || {}, today() > term.from ? today() : term.from) }]]);
+
+// صفحة اللقاء: المحاور بتفريغها الزمني، ثم الحضور
+page("meet", "اللقاء", async (r, [sid, mid, tab], ctx) => {
+  const L = await loadSec(sid), m = L.meets.find(x => x.id === mid), { sec } = L;
+  if (!m) { r.innerHTML = `<div class="card">${empty("لم يعد هذا اللقاء موجوداً.")}</div>`; return; }
+  const R = await roster(sid), ed = can(sec), past = m.d <= today(), path = `sections/${sid}/x/meets`;
+  tab = tab || (past && !m.off ? "att" : "tp");
+  ctx.head(`${dayN(m.d)} ${dm(m.d)}`, sec.name);
+  const come = R.filter(s => CAME(s.r?.[mid])).length;
+  r.innerHTML = `<section class="hero"><img class="fth" src="feather.svg" alt="">${heroTop(KIND[m.k], span(m.f, m.t) + (m.off ? "، ملغى" : m.d > today() ? "، " + inDays(m.d) : ""))}<div class="hs"><div><b>${m.done ? come : "—"} <i>من ${R.length}</i></b><span>حضروا</span></div><div><b>${m.tp?.length || 0}</b><span>محاور</span></div></div>
+   ${ed ? `<div class="row"><button class="btn hg" id="ed">تعديل اللقاء</button>${mgr() ? '<button class="btn hg" id="sp">المشرف</button>' : ""}</div>` : ""}</section>${seg([["att", "الحضور"], ["tp", "المحاور"]], tab)}<div id="b" class="gap"></div>`;
+  $$("[data-seg]", r).forEach(b => (b.onclick = () => { history.replaceState(null, "", `#meet/${sid}/${mid}/${b.dataset.seg}`); ctx.again(); }));
+  const b = $("#b", r);
+  if (tab === "tp") {
+    b.innerHTML = `<section class="card"><h2>برنامج اللقاء</h2>${m.tp?.length ? tpHTML(m) : empty(ed ? "أضف المحاور ووقت كل محور. يراها الطلاب قبل اللقاء." : "لم تُكتب المحاور بعد.")}${ed ? `<button class="btn mt" id="et">${m.tp?.length ? "تعديل المحاور" : "كتابة المحاور"}</button>` : ""}</section>`;
+    if (ed) $("#et", b).onclick = async () => topicsEditor(m, { ...planOf(await get("plans/" + sec.term), await get(`sections/${sid}/x/plan`), L.term ? weekOf(L.term, m.d) : 0) }, async tp => { await upd(path, { [`m.${mid}.tp`]: tp }); toast("حُفظت المحاور"); ctx.again(); });
+  } else if (m.off) b.innerHTML = `<div class="card">${empty("هذا اللقاء ملغى.")}</div>`;
+  else if (!past) b.innerHTML = `<div class="card">${empty("يُفتح تسجيل الحضور يوم اللقاء.")}</div>`;
+  else if (!R.length) b.innerHTML = `<div class="card">${empty("لا يوجد طلاب في الشعبة بعد.")}</div>`;
+  else {
+    const a = Object.fromEntries(R.map(s => [s.num, s.r?.[mid] || ""]));
+    const row = s => { const v = a[s.num], q = v === "e" ? "p" : v === "b" ? "l" : v; return `<div class="ar" data-r="${s.num}"><div class="bt"><b class="b">${esc(s.name)}</b>${"pleb".includes(v || "-") ? `<label class="chk"><input type="checkbox" data-e ${"eb".includes(v || "-") ? "checked" : ""} ${ed ? "" : "disabled"}><span>غادر مبكراً</span></label>` : ""}</div><div class="at">${[["p", "حاضر"], ["l", "متأخر"], ["x", "بعذر"], ["a", "غائب"]].map(([k, l]) => `<button data-s="${k}" aria-pressed="${q === k}" ${ed ? "" : "disabled"}>${l}</button>`).join("")}</div></div>`; };
+    b.innerHTML = `<section class="card"><div class="bt" style="margin-bottom:8px"><span class="mut" id="ct"></span>${ed ? '<button class="btn soft s" id="all">الباقي حاضر</button>' : ""}</div><div id="rs">${R.map(row).join("")}</div></section>${ed ? '<button class="btn svb" id="sv">حفظ الحضور</button>' : ""}`;
+    const ct = () => ($("#ct", b).textContent = `سُجّل ${Object.values(a).filter(Boolean).length} من ${R.length}`);
+    ct();
+    const redraw = n => { const e = $(`[data-r="${n}"]`, b), t = document.createElement("div"); t.innerHTML = row(R.find(s => s.num === n)); e.replaceWith(t.firstChild); ct(); };
+    if (ed) {
+      $("#rs", b).addEventListener("click", e => { const x = e.target.closest("[data-s]"); if (!x) return; const n = x.closest("[data-r]").dataset.r; a[n] = a[n] === x.dataset.s ? "" : x.dataset.s; redraw(n); });
+      $("#rs", b).addEventListener("change", e => { if (!("e" in e.target.dataset)) return; const n = e.target.closest("[data-r]").dataset.r, late = "lb".includes(a[n]); a[n] = e.target.checked ? (late ? "b" : "e") : late ? "l" : "p"; });
+      $("#all", b).onclick = () => R.forEach(s => !a[s.num] && ((a[s.num] = "p"), redraw(s.num)));
+      $("#sv", b).onclick = async e => {
+        const left = R.filter(s => !a[s.num]).length, btn = e.currentTarget;
+        if (left && !(await ask(`بقي ${cnt(left, "طالب", "طالبان", "طلاب", "طالباً")} بلا تسجيل. هل تحفظ؟`, "حفظ", false))) return;
+        busy(btn, async () => {
+          await batch([...R.filter(s => (s.r?.[mid] || "") !== a[s.num]).map(s => ["upd", `sections/${sid}/st/${s.num}`, { ["r." + mid]: a[s.num], last: mid }]), ["upd", path, { [`m.${mid}.done`]: true, ...(m.savedOn ? {} : { [`m.${mid}.savedOn`]: today() }) }]]);
+          toast("حُفظ الحضور"); ctx.again();
+        });
+      };
+    }
+    const miss = m.done ? R.filter(s => "ax".includes(s.r?.[mid] || "-")) : [];
+    if (miss.length) b.insertAdjacentHTML("beforeend", `<section class="card"><h2>الاطمئنان على الغائبين</h2><ul class="ls">${miss.map(s => `<li><div class="gr">${esc(s.name)}<small>${ST[s.r[mid]]}</small></div>${s.phone ? `<a class="btn soft s" target="_blank" rel="noopener" href="${esc(waLink(s.phone, waAbsent(s, m)))}">${ICONS.wa}واتساب</a>` : ""}</li>`).join("")}</ul></section>`);
+  }
+  if (ed) $("#ed", r).onclick = () => form("تعديل اللقاء", [{ k: "d", l: "التاريخ", t: "date", req: 1, v: m.d }, { k: "f", l: "من", t: "time", req: 1, v: m.f, half: 1 }, { k: "t", l: "إلى", t: "time", req: 1, v: m.t, half: 1 }, ...(m.k === "on" ? [{ k: "link", l: "رابط خاص بهذا اللقاء", v: m.link, ph: "https://" }] : []), { k: "off", l: "اللقاء ملغى", t: "chk", v: m.off }], async v => {
+    if (v.t <= v.f) return toast("وقت النهاية يجب أن يكون بعد البداية", true), false;
+    if (v.link && !/^https:\/\//.test(v.link)) return toast("الرابط يجب أن يبدأ بـ https://", true), false;
+    await upd(path, Object.fromEntries(Object.entries({ ...v, moved: true }).map(([k, x]) => [`m.${mid}.${k}`, x]))); toast("حُفظ التعديل"); ctx.again();
+  }, m.done ? {} : { del: "حذف اللقاء", onDel: async () => { if (!(await ask("حذف هذا اللقاء؟ إن كان من الجدول الثابت فالأفضل إلغاؤه.", "حذف"))) return false; await upd(path, { ["m." + mid]: deleteField() }); go("sec/" + sid); } });
+  if ($("#sp", r)) $("#sp", r).onclick = async () => {
+    const P = (await list("people", where("type", "==", "staff"))).sort(byName), sups = P.filter(p => (sec.staff || []).includes(p.num)), sa = Object.fromEntries(await Promise.all(sups.map(async p => [p.num, (await get(`staffAtt/${sec.term}_${p.num}`))?.r?.[`${sid}_${mid}`] || ""])));
+    const sub = sec.sub?.mid === mid ? sec.sub.num : "";
+    form("مشرفو اللقاء", [...sups.map(p => ({ k: "s" + p.num, l: p.name, t: "sel", req: 1, v: sa[p.num], o: [["", "لم يُسجَّل"], ...Object.entries(SST)] })), { k: "sub", l: "مشرف بديل لهذا اللقاء", t: "sel", v: sub, o: [["", "بلا بديل"], ...P.filter(p => !(sec.staff || []).includes(p.num)).map(p => [p.num, p.name])], h: "يدخل البديل إلى الشعبة يوم اللقاء واليوم الذي يليه فقط." }], async v => {
+      const a = new Date(m.d + "T00:00").getTime();
+      await batch([...sups.filter(p => v["s" + p.num] !== sa[p.num]).map(p => ["merge", `staffAtt/${sec.term}_${p.num}`, { num: p.num, term: sec.term, r: { [`${sid}_${mid}`]: v["s" + p.num] } }]), ...(v.sub !== sub ? [["upd", "sections/" + sid, { sub: v.sub ? { num: v.sub, a, z: a + 2 * 864e5, mid } : { num: "" } }]] : [])]);
+      toast("تم الحفظ"); ctx.again();
+    });
+  };
+});
+const tpHTML = m => `<ol class="tl">${m.tp.map(x => `<li><time>${span(x.f, x.t)}</time><div><b>${esc(x.n)}</b>${x.x ? `<small>${esc(x.x)}</small>` : ""}</div></li>`).join("")}</ol>`;
+export const waAbsent = (s, m) => `السلام عليكم ورحمة الله\nنطمئن على ${s.name.split(" ")[0]}، فقد غاب عن لقاء ${dayN(m.d)} ${dm(m.d)}. نرجو أن يكون بخير، وننتظره في اللقاء القادم.\nنادي لقمان التربوي`;
+// محاور اللقاء: كل محور يبدأ حيث انتهى الذي قبله، ويمكن تغييره وترتيبه وحذفه
+function topicsEditor(m, plan, save) {
+  let T = structuredClone(m.tp || []);
+  const next = () => { const f = T.length ? T.at(-1).t : m.f; return { n: "", x: "", f, t: toHM(Math.min(mins(f) + 30, Math.max(mins(m.t), mins(f) + 5))) }; };
+  if (!T.length) T = [next()];
+  sheet("محاور اللقاء", `<p class="mut sm">اللقاء من ${span(m.f, m.t)}</p>${plan.v || plan.q ? `<div class="al ok"><span style="flex:1">خطة الأسبوع: ${esc([plan.v, plan.q].filter(Boolean).join("، "))}</span><button class="btn s" id="fp">إضافة</button></div>` : ""}<div id="ts"></div><button class="btn soft mt" id="ad">إضافة محور</button><div class="row"><button class="btn" id="sv">حفظ المحاور</button></div>`, (w, close) => {
+    const draw = () => {
+      $("#ts", w).innerHTML = T.map((x, i) => `<div class="tpe"><div class="fs"><div class="f" style="margin:0"><label for="n${i}">المحور ${i + 1}</label><input id="n${i}" data-i="${i}" data-k="n" maxlength="80" placeholder="مثل: قيمة، سورة، لعبة" value="${esc(x.n)}"></div><div class="f half"><label for="f${i}">من</label><input id="f${i}" type="time" data-i="${i}" data-k="f" value="${x.f}"></div><div class="f half"><label for="t${i}">إلى</label><input id="t${i}" type="time" data-i="${i}" data-k="t" value="${x.t}"></div><div class="f"><label for="x${i}">التفاصيل <i class="opt">اختياري</i></label><textarea id="x${i}" rows="2" maxlength="500" data-i="${i}" data-k="x">${esc(x.x)}</textarea></div></div><div class="r"><button class="ib" data-mv="${i}|-1" aria-label="تقديم المحور" ${i ? "" : "disabled"}><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><button class="ib" data-mv="${i}|1" aria-label="تأخير المحور" ${i < T.length - 1 ? "" : "disabled"}><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><span style="flex:1"></span><button class="link" data-rm="${i}">حذف</button></div></div>`).join("");
+      $$("[data-i]", w).forEach(e => (e.oninput = () => (T[e.dataset.i][e.dataset.k] = e.value)));
+      $$("[data-rm]", w).forEach(e => (e.onclick = () => (T.splice(e.dataset.rm, 1), draw())));
+      // عند تبديل الترتيب يبقى زمن كل محور كما هو ويُعاد حساب البداية والنهاية
+      $$("[data-mv]", w).forEach(e => (e.onclick = () => { const [i, s] = e.dataset.mv.split("|").map(Number), a = Math.min(i, i + s), f0 = T[a].f, p = T[a], q = T[a + 1], dp = mins(p.t) - mins(p.f), dq = mins(q.t) - mins(q.f); q.f = f0; q.t = toHM(mins(f0) + dq); p.f = q.t; p.t = toHM(mins(q.t) + dp); T[a] = q; T[a + 1] = p; draw(); }));
+    };
+    draw();
+    $("#ad", w).onclick = () => { T.push(next()); draw(); $(`#n${T.length - 1}`, w).focus(); };
+    if ($("#fp", w)) $("#fp", w).onclick = e => { T = T.filter(x => x.n || x.x); for (const n of [plan.v && "القيمة: " + plan.v, plan.q && "السورة: " + plan.q].filter(Boolean)) T.push({ ...next(), n }); e.currentTarget.closest(".al").remove(); draw(); };
+    $("#sv", w).onclick = e => {
+      const l = T.map(x => ({ n: x.n.trim(), x: x.x.trim(), f: x.f, t: x.t })).filter(x => x.n || x.x);
+      if (l.some(x => !x.n)) return toast("اكتب اسم كل محور", true);
+      if (l.some(x => !x.f || !x.t || x.t <= x.f)) return toast("راجع أوقات المحاور: النهاية بعد البداية", true);
+      l.sort((a, b) => a.f.localeCompare(b.f));
+      if (l.some((x, i) => i && x.f < l[i - 1].t)) return toast("يوجد محوران متداخلان في الوقت", true);
+      busy(e.currentTarget, async () => { await save(l); close(); });
+    };
+  });
+}
+
+// ملف الطالب عند المشرف: الاسم والصف والهاتف فقط، مع حضوره وملاحظاته
+page("stu", "الطالب", async (r, [sid, num], ctx) => {
+  const L = await loadSec(sid), s = await get(`sections/${sid}/st/${num}`), notes = (await list(`sections/${sid}/notes`, where("num", "==", num))).sort((a, b) => b.d.localeCompare(a.d)), o = stats(s, L.meets), ed = can(L.sec);
+  ctx.head(s.name, L.sec.name);
+  const al = alertsOf(o);
+  r.innerHTML = `${al.map(a => `<div class="al ${a[0]}">${ICONS.warn}<span>${a[1]}</span></div>`).join("")}
+  <section class="card"><div class="bt"><div><div class="mut sm">الصف</div><b>${esc(s.grade || "—")}</b></div><div><div class="mut sm">هاتف التواصل</div><b><bdi>${esc(s.phone || "—")}</bdi></b></div></div>${s.phone ? `<div class="row"><a class="btn soft" href="tel:${esc(s.phone)}">${ICONS.phone}اتصال</a><a class="btn soft" target="_blank" rel="noopener" href="${esc(waLink(s.phone, al.length ? `السلام عليكم ورحمة الله\nنود التواصل معكم بخصوص ${s.name.split(" ")[0]}: ${al.map(a => a[1]).join("، ")}.\nنادي لقمان التربوي` : "السلام عليكم ورحمة الله\n"))}">${ICONS.wa}واتساب</a></div>` : ""}</section>
+  ${recCard(o, L.meets, s)}
+  ${quranCard(s, ed ? '<button class="btn soft mt" id="aq">تسجيل تسميع</button>' : "")}
+  <a class="btn soft" href="#report/${sid}/${num}">${ICONS.report}التقرير</a>
+  <section class="card"><div class="bt"><h2>الملاحظات</h2>${ed ? '<button class="btn soft s" id="nn">إضافة</button>' : ""}</div>${notes.length ? `<ul class="ls">${notes.map(n => `<li><div class="gr"><div style="white-space:pre-line">${esc(n.t)}</div><small>${esc(n.byName)}، <bdi>${dm(n.d)}</bdi>، ${n.vis === "out" ? "يراها الأهل" : "داخلية"}</small></div>${ed && (mgr() || n.by === S.num) ? `<button class="link" data-dn="${n.id}">حذف</button>` : ""}</li>`).join("")}</ul>` : '<p class="mut mt">لا توجد ملاحظات.</p>'}</section>
+  ${seeAll() ? `<a class="btn soft" href="#person/${num}">الملف الكامل</a>` : ""}`;
+  if (ed) $("#aq", r).onclick = () => qForm(`sections/${sid}/st/${num}`, s, ctx.again);
+  if (ed) $("#nn", r).onclick = () => form("ملاحظة على " + s.name.split(" ")[0], [{ k: "t", l: "الملاحظة", t: "area", req: 1 }, { k: "vis", l: "من يراها؟", t: "sel", req: 1, o: [["in", "داخلية: المشرف والإدارة"], ["out", "ظاهرة للطالب وأهله"]] }], async v => { await add(`sections/${sid}/notes`, { num, t: v.t, vis: v.vis, by: S.num, byName: S.me.name, d: today() }); toast("حُفظت الملاحظة"); ctx.again(); });
+  $$("[data-dn]", r).forEach(b => (b.onclick = async () => (await ask("حذف هذه الملاحظة؟", "حذف")) && busy(b, async () => { await del(`sections/${sid}/notes/${b.dataset.dn}`); ctx.again(); })));
+});
+
+// رئيسية المشرف
+export async function supCards(secs) {
+  return (await Promise.all(secs.map(async s => {
+    const L = await loadSec(s.id), wp = await weekPlan(s, L.term), n = nextMeet(L.meets), miss = undone(L).filter(m => m.id !== n?.id), R = await roster(s.id), tk = Object.keys((await get(`sections/${s.id}/x/tasks`))?.t || {}), w = R.reduce((c, x) => c + tk.filter(k => x.k?.[k] === "done").length, 0), al = R.map(x => [x, alertsOf(stats(x, L.meets))]).filter(x => x[1].length);
+    return `<section class="hero"><img class="fth" src="feather.svg" alt="">${heroTop(s.name, L.term?.name ? esc(L.term.name) : "")}<div class="hs"><div><b>${R.length}</b><span>الطلاب</span></div><div><b>${L.meets.filter(m => m.done).length} <i>من ${L.meets.filter(m => !m.off).length}</i></b><span>لقاء مسجّل</span></div></div><div class="row"><a class="btn white" href="#sec/${s.id}">فتح الشعبة</a><a class="btn hg" href="#sec/${s.id}/tasks">المهام${w ? ` (${w})` : ""}</a></div></section>
+    ${wp ? `<a class="card" style="color:inherit;text-decoration:none" href="#plan/${s.term}/${s.id}"><div class="mut sm">خطة هذا الأسبوع</div><b>${esc([wp.v, wp.q].filter(Boolean).join("، "))}</b></a>` : ""}
+    ${miss.slice(-2).map(m => `<a class="al warn" style="text-decoration:none" href="#meet/${s.id}/${m.id}/att">${ICONS.warn}<span>سجّل حضور لقاء ${dayN(m.d)} <bdi>${dm(m.d)}</bdi></span></a>`).join("")}
+    ${n ? `<section class="card"><div class="mr">${dayBox(n)}<div><div class="mut sm">اللقاء القادم، ${inDays(n.d)}</div><h2>${KIND[n.k]}، ${span(n.f, n.t)}</h2></div></div><div class="row">${n.d === today() ? `<a class="btn" href="#meet/${s.id}/${n.id}/att">تسجيل الحضور</a>` : ""}<a class="btn ${n.d === today() || n.tp?.length ? "soft" : ""}" href="#meet/${s.id}/${n.id}/tp">${n.tp?.length ? "المحاور" : "كتابة المحاور"}</a></div></section>` : ""}
+    ${al.length ? `<section class="card"><h2>يحتاجون متابعة</h2>${al.map(([x, a]) => `<a class="lr" href="#stu/${s.id}/${x.num}"><div class="gr"><b>${esc(x.name)}</b><small>${a.map(y => y[1]).join("، ")}</small></div>${ICONS.chev}</a>`).join("")}</section>` : ""}`;
+  }))).join("");
+}
