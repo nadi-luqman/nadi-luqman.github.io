@@ -10,7 +10,7 @@ import { quranCard, weekPlan } from "./plan.js";
 import { honorCard } from "./club.js";
 import { homeComps } from "./comps.js";
 export const heroTop = (t, s) => `<div class="hh"><div><h2>${esc(t)}</h2><p>${s}</p></div></div>`;
-export const dayBox = m => `<div class="day"><b>${+m.d.slice(8)}</b><span>${dayN(m.d)}</span></div>`;
+export const dayBox = m => `<div class="day"><b><bdi>${dm(m.d)}</bdi></b><span>${dayN(m.d)}</span></div>`;
 export const topics = m => (m.tp?.length ? `<ol class="tl">${m.tp.map(x => `<li><time>${x.f ? span(x.f, x.t) : ""}</time><div><b>${esc(x.n)}</b>${x.x ? `<small>${esc(x.x)}</small>` : ""}</div></li>`).join("")}</ol>` : "");
 export const taskList = x => Object.entries(x?.t || {}).map(([id, v]) => ({ id, ...v })).sort((a, b) => a.due.localeCompare(b.due));
 const load = async () => {
