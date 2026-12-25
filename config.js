@@ -1,0 +1,2 @@
+// إعدادات ربط الموقع بمشروع Firebase الخاص بنادي لقمان. هذه القيم عامة بطبيعتها، والحماية في firestore.rules
+export const FIREBASE_CONFIG = { apiKey: "AIzaSyAmkzUv_CsoS4k58qS7UEhHlMbS9ATZ6c4", authDomain: "nadi-luqman.firebaseapp.com", projectId: "nadi-luqman", storageBucket: "nadi-luqman.firebasestorage.app", messagingSenderId: "600414857599", appId: "1:600414857599:web:0c67a65c2cca6c933c124a" };
