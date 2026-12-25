@@ -51,13 +51,30 @@ function openUM() {
 }
 document.addEventListener("click", e => { if (e.target.closest("#av")) return $("#um") ? closeUM() : openUM(); if (!e.target.closest("#um")) closeUM(); });
 document.addEventListener("keydown", e => e.key === "Escape" && closeUM());
+// تُحسب المقاسات النهائية مرة واحدة، ثم يتحرك كل شيء معاً بالسرعة نفسها دون حساب في كل إطار
+const pill = still => {
+  const n = $("#tabs"), B = $$("[data-t]", n), on = B.findIndex(b => b.hasAttribute("aria-current")), W = n.clientWidth - 12;
+  if (on < 0 || W < 50) return;
+  still ||= !n.dataset.r; n.dataset.r = 1;
+  const L = Math.ceil($("span", B[on]).scrollWidth) + 1, a = Math.min(W - (B.length - 1) * 40, L + 30 + (innerWidth < 360 ? 20 : 32)), w = (W - a) / (B.length - 1);
+  n.classList.toggle("still", !!still);
+  B.forEach((b, i) => { b.style.setProperty("--w", (i === on ? a : w) + "px"); if (i === on) b.style.setProperty("--l", L + "px"); });
+  n.style.setProperty("--pw", a + "px"); n.style.setProperty("--px", -on * w + "px");
+  if (still) { void n.offsetWidth; n.classList.remove("still"); }
+};
+addEventListener("resize", () => pill(true));
+document.fonts?.ready.then(() => pill(true));
+// اتجاه الدخول: إلى تبويب تالٍ أو صفحة أعمق من اليسار، والرجوع من اليمين
+const spot = h => { const T = tabs().map(t => t[0]), i = T.indexOf(h.split("/")[0]); return i; };
+let LAST = null;
+const slide = (h, isBack) => { const a = LAST === null ? -1 : spot(LAST), b = spot(h), same = LAST === h, d = LAST === null || same ? 0 : isBack ? 1 : a >= 0 && b >= 0 ? (b > a ? -1 : 1) : b >= 0 ? 1 : -1; LAST = h; return d * 34 + "px"; };
 // الشريط السفلي يُبنى مرة واحدة، ثم يتحرك مؤشره فقط
 export const drawTabs = () => {
   const cur = location.hash.slice(1).split("/")[0] || "home", T = tabs(), n = $("#tabs"), key = T.map(t => t[0]).join();
   const on = T.some(t => t[0] === cur) ? cur : cur === "act" ? "acts" : cur === "comp" && isStu() ? "comps" : ["me", "msg", "mine"].includes(cur) ? "home" : isStu() ? "rec" : "lead";
-  if (n.dataset.k !== key) { n.dataset.k = key; n.style.setProperty("--n", T.length); n.innerHTML = '<span class="pl" aria-hidden="true"></span>' + T.map(([k, l, i]) => `<button data-t="${k}">${ICONS[i]}<span>${l}</span></button>`).join(""); $$("[data-t]", n).forEach(b => (b.onclick = () => go(b.dataset.t))); }
-  n.style.setProperty("--i", Math.max(0, T.findIndex(t => t[0] === on)));
-  $$("[data-t]", n).forEach(b => { b.toggleAttribute("aria-current", b.dataset.t === on); if (b.dataset.t === on) b.setAttribute("aria-current", "page"); });
+  if (n.dataset.k !== key) { n.dataset.k = key; delete n.dataset.r; n.innerHTML = '<span class="pl" aria-hidden="true"></span>' + T.map(([k, l, i]) => `<button data-t="${k}" aria-label="${l}">${ICONS[i]}<span>${l}</span></button>`).join(""); $$("[data-t]", n).forEach(b => (b.onclick = () => go(b.dataset.t))); }
+  $$("[data-t]", n).forEach(b => (b.dataset.t === on ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
+  pill();
   dot();
 };
 // نقطة حمراء على الزر الذي فيه جديد أو مطلوب
@@ -87,7 +104,7 @@ export async function render(quiet, isBack) {
     if (my !== tok) return;
     const y = scrollY; head(); m.replaceChildren(box);
     scrollTo(0, quiet ? y : isBack ? SCR[N] || 0 : 0); LASTY = scrollY;
-    if (!quiet) { m.classList.remove("in"); void m.offsetWidth; m.classList.add("in"); }
+    if (!quiet) { m.style.setProperty("--dx", slide(location.hash.slice(1) || "home", isBack)); m.classList.remove("in"); void m.offsetWidth; m.classList.add("in"); }
   } catch (e) {
     clearTimeout(slow);
     console.error(e);

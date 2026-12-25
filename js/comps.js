@@ -13,7 +13,7 @@ const CEX = { yes: "يختار الطالب تم أو لم يتم، مثل: صل
 const RK0 = { on: true, me: true, pts: true, names: true, day: true, week: true, month: false, all: true, ind: true, g: false, top: 5 };
 const cid = () => newRef("comps").id.toLowerCase().slice(0, 12), n2 = v => (+v || 0).toLocaleString("en-US", { maximumFractionDigits: 2 });
 const dm = dn => { const d = isoOf(dn); return `<bdi>${+d.slice(8)}/${+d.slice(5, 7)}</bdi>`; }, dayT = dn => `${DAYS[wdOf(dn)]} ${dm(dn)}`, dayP = dn => dayT(dn).replace(/<\/?bdi>/g, ""), T = m => `<bdi>${h12(hm(m))}</bdi> ${m % 1440 < 720 ? "ص" : "م"}`;
-const lenOf = c => c.td - c.fd + 1, daysT = n => cnt(n, "يوم", "يومان", "أيام", "يوماً"), ptsT = n => (Number.isInteger(n) ? cnt(n, "نقطة", "نقطتان", "نقاط", "نقطة").replace("واحد", "واحدة") : `${n2(n)} نقطة`);
+const _z = n => (n ? null : "0 نقطة"), lenOf = c => c.td - c.fd + 1, daysT = n => cnt(n, "يوم", "يومان", "أيام", "يوماً"), ptsT = n => _z(n) || (Number.isInteger(n) ? cnt(n, "نقطة", "نقطتان", "نقاط", "نقطة").replace("واحد", "واحدة") : `${n2(n)} نقطة`);
 const ORD = ["", "الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس", "السابع", "الثامن", "التاسع", "العاشر"], place = p => ORD[p] || `المركز ${p}`;
 const phase = c => (c.st === "draft" ? "draft" : c.done ? "done" : dnNow() < c.fd ? "soon" : lastClosed(c) >= c.td ? "over" : "live");
 const PH = { draft: ["مسودة", ""], soon: ["لم تبدأ", ""], live: ["جارية", "ok"], over: ["بانتظار الإعلان", "warn"], done: ["منتهية", ""] };

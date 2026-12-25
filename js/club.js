@@ -23,7 +23,7 @@ const full = a => a.cap && a.n >= a.cap;
 const live = a => a.st === "open" && today() <= a.close;
 const aTag = a => (a.st === "open" && today() > a.close ? AST.shut : a.st === "open" && full(a) ? ["اكتملت المقاعد", "warn"] : AST[a.st]);
 const seats = a => (a.cap ? `المقاعد ${a.n} من ${a.cap}` : cnt(a.n, "مسجّل", "مسجّلان", "مسجّلين", "مسجّلاً"));
-const actLink = a => `<a class="card" style="display:block;color:inherit;text-decoration:none" href="#act/${a.id}">${a.img ? `<img class="ai" src="${esc(a.img)}" alt="">` : ""}<div class="mr">${dayBox(a)}<div><h2>${esc(a.t)}</h2><div class="mut sm">${[a.place && esc(a.place), a.fee ? money(a.fee) : "مجاني", seats(a)].filter(Boolean).join("، ")}</div></div></div><div class="mt">${tag(...aTag(a))}</div></a>`;
+const actLink = a => `<a class="card" style="display:block;color:inherit;text-decoration:none" href="#act/${a.id}">${a.img ? `<img class="ai" src="${esc(a.img)}" alt="">` : ""}<div class="mr">${dayBox(a)}<div><h2>${esc(a.t)}</h2><div class="mut sm">${[a.place && esc(a.place), a.fee ? money(a.fee) : "مجاني", seats(a)].filter(Boolean).join("، ")}</div></div>${tag(...aTag(a))}</div></a>`;
 async function acts(b, ctx) {
   const L = (await list("acts")).sort((x, y) => x.d.localeCompare(y.d)), t = today(), up = L.filter(a => a.d >= t && a.st !== "done"), old = L.filter(a => !up.includes(a)).reverse();
   b.innerHTML = `${mgr() ? '<button class="btn" id="n">نشاط جديد</button>' : ""}${up.map(actLink).join("") || `<div class="card">${empty("لا توجد أنشطة قادمة.")}</div>`}${old.length ? `<h2 class="h2">الأنشطة السابقة</h2>${old.map(actLink).join("")}` : ""}`;

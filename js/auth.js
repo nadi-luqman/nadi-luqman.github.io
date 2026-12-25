@@ -4,7 +4,7 @@ import { auth, batch, get, newRef, serverTimestamp } from "./fb.js";
 import { ENG, LOGO, PEN } from "./logo.js";
 import { GRADES, IDK } from "./state.js";
 import { $, $$, actKey, appKey, emailFor, esc, normId, pad4 } from "./util.js";
-import { busy, check, field, toast, vals } from "./ui.js";
+import { busy, check, dobShow, field, toast, vals } from "./ui.js";
 const EYE = '<svg viewBox="0 0 24 24"><path d="M2 12s3.500-7 10-7 10 7 10 7-3.500 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 export const PW = [["8 أحرف أو أكثر", p => p.length >= 8], ["حرف كبير A-Z", p => /[A-Z]/.test(p)], ["حرف صغير a-z", p => /[a-z]/.test(p)], ["رمز خاص !@#$", p => /[^A-Za-z0-9\s]/.test(p)]];
 export function pwFields(r) {
@@ -22,7 +22,7 @@ const LS = { g: k => { try { return localStorage.getItem(k); } catch { return nu
 
 // ---------- الشاشات: كل واحدة خطوات، وكل خطوة حقول ----------
 const F = L => `<div class="fs">${L.map(field).join("")}</div>`;
-const NID = { k: "nid", l: "الرقم الوطني أو رقم الوثيقة", req: 1, t: "tel", max: 20 }, DOB = { k: "dob", l: "تاريخ الميلاد", req: 1, t: "date" };
+const NID = { k: "nid", l: "الرقم الوطني أو رقم الوثيقة", req: 1, t: "tel", max: 20 }, DOB = { k: "dob", l: "تاريخ الميلاد", req: 1, t: "dob" };
 const V = {
   login: { s: [["", () => field({ k: "num", l: "رقمك في نادي لقمان", req: 1, t: "tel", max: 4 }) + `<button type="button" class="fgt" data-v="forgot">نسيت كلمة السر؟</button>` + field({ k: "pw", l: "كلمة السر", t: "password", req: 1 })]], ok: "دخول" },
   act: { t: "تفعيل الحساب", s: [["بياناتك", () => F([{ k: "num", l: "رقمك في نادي لقمان", req: 1, t: "tel", max: 4 }, { k: "phone", l: "هاتف التواصل", req: 1, t: "tel", max: 20 }, DOB, NID])], ["كلمة السر", () => field({ k: "pw", l: "كلمة سر جديدة", req: 1, t: "password" }) + rules + field({ k: "pw2", l: "تأكيد كلمة السر", req: 1, t: "password" })]], ok: "تفعيل الحساب" },
@@ -107,6 +107,7 @@ function draw() {
   }
   const f = $("form", $(".gc"));
   for (const e of $$("[name]", f)) if (val[e.name]) e.value = val[e.name];
+  dobShow(f);
   pwFields(f);
   if ($(".pv", f)) $(".pv", f).onclick = () => { keep(); i--; draw(); };
   f.onsubmit = e => {

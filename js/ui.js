@@ -28,10 +28,20 @@ export const ask = (text, ok = "تأكيد", bad = true) => new Promise(r => {
   const s = sheet("تأكيد", `<p class="q">${esc(text)}</p><div class="row"><button class="btn soft" data-x>إلغاء</button><button class="btn ${bad ? "red" : ""}" data-ok>${esc(ok)}</button></div>`, (w, close) => { $("[data-ok]", w).onclick = () => { ans = true; close(); r(true); }; });
   new MutationObserver((_, o) => { if (!s.w.isConnected) { o.disconnect(); if (!ans) r(false); } }).observe(document.body, { childList: true });
 });
+// تاريخ الميلاد: يوم وشهر وسنة، بالشكل نفسه على كل الأجهزة. الحقل المخفي يحمل القيمة 2015-03-02
+const MON = ["كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران", "تموز", "آب", "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول"];
+const p2 = n => String(n).padStart(2, "0"), dobOK = (y, m, d) => new Date(y, m - 1, d).getDate() === +d;
+const dobIn = (a, v) => {
+  const [y, m, d] = (v || "").split("-"), now = new Date().getFullYear(), op = (k, h, L, c) => `<select data-dob="${k}" aria-label="${h}"><option value="">${h}</option>${L.map(([x, t]) => `<option value="${x}" ${x === c ? "selected" : ""}>${t}</option>`).join("")}</select>`, R = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+  return `<div class="dob"><input ${a} type="date" tabindex="-1" aria-hidden="true" value="${esc(v ?? "")}">${op("d", "اليوم", R(31, i => [p2(i + 1), i + 1]), d)}${op("m", "الشهر", R(12, i => [p2(i + 1), `${i + 1} ${MON[i]}`]), m)}${op("y", "السنة", R(now - 1953, i => [String(now - 4 - i), now - 4 - i]), y)}</div>`;
+};
+export const dobShow = root => $$(".dob", root).forEach(w => { const [y, m, d] = $("input", w).value.split("-"); if (d) for (const [k, x] of [["y", y], ["m", m], ["d", d]]) $(`[data-dob=${k}]`, w).value = x; });
+const onDob = e => { const w = e.target.closest?.(".dob"); if (!w) return; if (e.target.matches("input")) return dobShow(w.parentNode); const [d, m, y] = ["d", "m", "y"].map(k => $(`[data-dob=${k}]`, w).value); $("input", w).value = d && m && y && dobOK(y, m, d) ? `${y}-${m}-${d}` : ""; };
+addEventListener("change", onDob); addEventListener("input", onDob);
 // حقل واحد: {k,l,t,v,o,req,h}
 export const field = f => {
   const id = "f-" + f.k, a = `id="${id}" name="${f.k}" ${f.req ? "required" : ""}`;
-  const i = f.t === "sel" ? `<select ${a}>${f.o.map(o => { const [v, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}" ${String(f.v ?? "") === String(v) ? "selected" : ""}>${esc(l)}</option>`; }).join("")}</select>`
+  const i = f.t === "dob" ? dobIn(a, f.v) : f.t === "sel" ? `<select ${a}>${f.o.map(o => { const [v, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}" ${String(f.v ?? "") === String(v) ? "selected" : ""}>${esc(l)}</option>`; }).join("")}</select>`
     : f.t === "area" ? `<textarea ${a} rows="${f.rows || 3}" maxlength="${f.max || 600}" placeholder="${esc(f.ph || "")}">${esc(f.v ?? "")}</textarea>`
     : f.t === "chk" ? `<label class="chk"><input type="checkbox" ${a} ${f.v ? "checked" : ""}><span>${esc(f.l)}</span></label>`
     : `<input ${a} type="${f.t === "num" ? "text" : f.t || "text"}" ${f.t === "num" ? 'inputmode="decimal" dir="ltr"' : f.t === "tel" ? 'dir="ltr" inputmode="tel"' : ""} value="${esc(f.v ?? "")}" placeholder="${esc(f.ph || "")}" ${f.max ? `maxlength="${f.max}"` : ""}>`;
@@ -40,6 +50,8 @@ export const field = f => {
 export const vals = root => Object.fromEntries($$("[name]", root).map(e => [e.name, e.type === "checkbox" ? e.checked : e.inputMode === "decimal" ? (e.value.trim() === "" ? 0 : +en(e.value)) : en(e.value.trim())]));
 export function check(root) {
   for (const e of $$("[name]", root)) {
+    const w = e.closest(".dob");
+    if (w && e.required && !e.value) { const s = $$("select", w), z = s.find(x => !x.value); (z || s[0]).focus(); toast(z ? "أكمل تاريخ الميلاد: اليوم والشهر والسنة" : "هذا التاريخ غير موجود. راجع اليوم والشهر", true); return false; }
     if (e.required && !e.value.trim()) { e.focus(); toast(`أكمل خانة «${e.closest(".f").querySelector("label").firstChild.textContent.trim()}»`, true); return false; }
     if (e.inputMode === "decimal" && e.value.trim() && !(+en(e.value) >= 0)) { e.focus(); toast("أدخل رقماً صحيحاً", true); return false; }
   }
