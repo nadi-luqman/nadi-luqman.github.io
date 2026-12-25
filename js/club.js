@@ -4,7 +4,7 @@ import { ICONS } from "./icons.js";
 import { go, page } from "./nav.js";
 import { S, canLead, has, isStu, mgr, seeAll } from "./state.js";
 import { $, $$, D, addDays, byName, cnt, dayN, dm, dmy, esc, meetList, money, span, stats, today, waLink } from "./util.js";
-import { ask, busy, check, empty, field, form, seg, sheet, tag, toast } from "./ui.js";
+import { ask, busy, check, empty, field, fileIn, form, seg, sheet, tag, toast } from "./ui.js";
 import { dayBox, taskList } from "./student.js";
 import { can, loadSec, mySections, roster } from "./sec.js";
 import { shrink } from "./image.js";
@@ -46,7 +46,7 @@ function actForm(a, ctx) {
     if (a) await upd("acts/" + a.id, d); else await set("acts/" + newRef("acts").id, { ...d, st: "open", n: 0, by: S.num });
     toast(a ? "حُفظ التعديل" : "نُشر النشاط"); ctx.again();
   }, { ok: a ? "حفظ" : "نشر" });
-  $(".fs", s.w).insertAdjacentHTML("beforeend", `<div class="f"><label for="im">صورة الإعلان <i class="opt">اختياري</i></label><input id="im" type="file" accept="image/*"><small>صور عامة فقط، بلا صور للطلاب.</small>${a?.img ? '<label class="chk"><input type="checkbox" id="rmi"><span>إزالة الصورة الحالية</span></label>' : ""}</div>`);
+  $(".fs", s.w).insertAdjacentHTML("beforeend", `<div class="f"><label>صورة الإعلان <i class="opt">اختياري</i></label>${fileIn("im", "image/*", "اختيار صورة")}<small>صور عامة فقط، بلا صور للطلاب.</small>${a?.img ? '<label class="chk"><input type="checkbox" id="rmi"><span>إزالة الصورة الحالية</span></label>' : ""}</div>`);
 }
 const RST = { ok: ["مسجّل", "ok"], wait: ["احتياط", "warn"], out: ["منسحب", ""] };
 page("act", "النشاط", async (r, [id], ctx) => {

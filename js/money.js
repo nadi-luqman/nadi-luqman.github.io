@@ -6,7 +6,7 @@ import { S, has } from "./state.js";
 import { $, $$, D, byName, dayN, dm, dmy, en, esc, fairDue, feeInfo, iso, meetList, money, netOf, today, waLink } from "./util.js";
 import { ask, busy, empty, form, seg, sheet, tag, toast } from "./ui.js";
 import { feeCard } from "./student.js";
-import { people, terms } from "./lead.js";
+import { sibs, terms } from "./lead.js";
 let FT = "", FF = "all";
 const fin = () => has("finance");
 page("fees", "الأقساط", async (r, _, ctx) => {
@@ -22,8 +22,8 @@ page("fees", "الأقساط", async (r, _, ctx) => {
   $$("[data-seg]", r).forEach(b => (b.onclick = () => { FF = b.dataset.seg; ctx.again(); }));
 });
 page("fee", "أقساط الطالب", async (r, [id], ctx) => {
-  const f = await get("fees/" + id), i = feeInfo(f), P = await people(), p = P.find(x => x.num === f.num), pays = (await list("pays", where("num", "==", f.num))).filter(x => x.term === f.term).sort((a, b) => b.d.localeCompare(a.d)), t = await get("terms/" + f.term);
-  const sib = P.filter(x => x.type === "stu" && x.num !== f.num && !["منسحب", "احتياط"].includes(x.status) && x.phone.slice(-9) === p?.phone.slice(-9)), first = f.name.split(" ")[0];
+  const f = await get("fees/" + id), i = feeInfo(f), p = await get("people/" + f.num), pays = (await list("pays", where("num", "==", f.num))).filter(x => x.term === f.term).sort((a, b) => b.d.localeCompare(a.d)), t = await get("terms/" + f.term);
+  const sib = (await sibs(p)).filter(x => !["منسحب", "احتياط"].includes(x.status)), first = f.name.split(" ")[0];
   ctx.head(f.name, f.termName);
   const noDisc = f.net === f.base && !f.dnote;
   r.innerHTML = `${feeCard(f)}

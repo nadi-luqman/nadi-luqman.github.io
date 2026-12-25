@@ -3,7 +3,7 @@ import { audit, batch, deleteField, get, list, orderBy, limit, serverTimestamp, 
 import { ICONS } from "./icons.js";
 import { go, page } from "./nav.js";
 import { CAME, DAYS, KIND, S, SST, ST, mgr, seeAll } from "./state.js";
-import { $, $$, D, addDays, alertsOf, buildMeets, byName, cnt, dayN, dm, esc, hm, inDays, meetList, mins, nextMeet, span, stats, toHM, today, uid, waLink } from "./util.js";
+import { $, $$, D, addDays, alertsOf, buildMeets, byName, cnt, dayN, dm, esc, hm, inDays, meetList, mins, nextMeet, span, stamp, stats, toHM, today, uid, waLink } from "./util.js";
 import { ask, busy, check, empty, field, form, oops, seg, sheet, tag, toast, vals } from "./ui.js";
 import { dayBox, heroTop, recCard, taskList } from "./student.js";
 import { planOf, qForm, quranCard, weekOf, weekPlan } from "./plan.js";
@@ -76,7 +76,7 @@ page("sec", "الشعبة", async (r, [sid, tab = "meets"], ctx) => {
     if (can(sec)) M.filter(m => !m.seen).forEach(m => upd(`sections/${sid}/msgs/${m.id}`, { seen: true }).catch(() => {}));
   }
 });
-export const msgRow = m => `<li><div class="gr"><b class="b">أهل ${esc(m.name)}</b>${m.seen ? "" : " " + tag("جديدة", "ok")}<div style="white-space:pre-line">${esc(m.t)}</div><small>${m.at?.toDate ? m.at.toDate().toLocaleDateString("en-GB") : ""}</small></div></li>`;
+export const msgRow = m => `<li><div class="gr"><b class="b">أهل ${esc(m.name)}</b>${m.seen ? "" : " " + tag("جديدة", "ok")}<div style="white-space:pre-line">${esc(m.t)}</div><small>${stamp(m.at)}</small></div></li>`;
 
 // جدول الدوام: لكل يوم نوعه ووقته، ثم تُولّد اللقاءات القادمة
 export function schedule(L, after) {
@@ -107,7 +107,7 @@ page("meet", "اللقاء", async (r, [sid, mid, tab], ctx) => {
   tab = tab || (past && !m.off ? "att" : "tp");
   ctx.head(`${dayN(m.d)} ${dm(m.d)}`, sec.name);
   const come = R.filter(s => CAME(s.r?.[mid])).length;
-  r.innerHTML = `<section class="hero"><img class="fth" src="feather.svg" alt="">${heroTop(KIND[m.k], span(m.f, m.t) + (m.off ? "، ملغى" : m.d > today() ? "، " + inDays(m.d) : ""))}<div class="hs"><div><b>${m.done ? come : "—"} <i>من ${R.length}</i></b><span>حضروا</span></div><div><b>${m.tp?.length || 0}</b><span>محاور</span></div></div>
+  r.innerHTML = `<section class="hero"><img class="fth" src="feather.svg" alt="">${heroTop(KIND[m.k], span(m.f, m.t) + (m.off ? "، ملغى" : m.d > today() ? "، " + inDays(m.d) : ""))}<div class="hs"><div><b>${m.done ? `${come} <i>من ${R.length}</i>` : R.length}</b><span>${m.done ? "حضروا" : "الطلاب"}</span></div><div><b>${m.tp?.length || 0}</b><span>محاور</span></div></div>
    ${ed ? `<div class="row"><button class="btn hg" id="ed">تعديل اللقاء</button>${mgr() ? '<button class="btn hg" id="sp">المشرف</button>' : ""}</div>` : ""}</section>${seg([["att", "الحضور"], ["tp", "المحاور"]], tab)}<div id="b" class="gap"></div>`;
   $$("[data-seg]", r).forEach(b => (b.onclick = () => { history.replaceState(null, "", `#meet/${sid}/${mid}/${b.dataset.seg}`); ctx.again(); }));
   const b = $("#b", r);

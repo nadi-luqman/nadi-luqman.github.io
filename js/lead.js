@@ -3,8 +3,8 @@ import { Timestamp, audit, batch, db, deleteField, get, increment, limit, list, 
 import { ICONS } from "./icons.js";
 import { go, page } from "./nav.js";
 import { GRADES, IDK, ROLES, S, SST, STATUS, has, mgr, seeAll } from "./state.js";
-import { $, $$, actKey, addDays, appKey, buildMeets, byName, cnt, dayN, dm, dmy, esc, meetList, money, netOf, normId, stats, today, uid, waLink } from "./util.js";
-import { ask, busy, empty, form, oops, seg, sheet, stTag, tag, toast } from "./ui.js";
+import { $, $$, actKey, addDays, appKey, buildMeets, byName, cnt, dayN, dm, dmy, esc, meetList, money, netOf, normId, phone9, stamp, stats, today, uid, waLink } from "./util.js";
+import { ask, busy, empty, fileIn, form, oops, seg, sheet, stTag, tag, toast } from "./ui.js";
 import { msgRow, mySections, saveSchedule, schedule } from "./sec.js";
 
 export const people = () => list("people");
@@ -128,7 +128,7 @@ const newNum = type => runTransaction(db, async tx => {
 });
 async function savePerson(num, type, v, old) {
   const key = await actKey(num, v.phone, v.dob, v.nid), nid = normId(v.nid), st = type === "stu";
-  const pub = { num, name: v.name, type, phone: v.phone, status: v.status || (st ? "مستجد" : "مستمر"), ...(st ? { grade: v.grade || "" } : {}) };
+  const pub = { num, name: v.name, type, phone: v.phone, p9: phone9(v.phone), status: v.status || (st ? "مستجد" : "مستمر"), ...(st ? { grade: v.grade || "" } : {}) };
   const prv = { dob: v.dob, idk: v.idk, nid, city: v.city || "", key, ...(st ? { school: v.school || "", who: v.who || "", phone2: v.phone2 || "" } : { spec: v.spec || "", job: v.job || "" }) };
   const ops = old ? [["upd", "people/" + num, pub], ["merge", "private/" + num, prv]] : [["set", "people/" + num, { ...pub, roles: [], sec: "", joined: today() }], ["set", "private/" + num, prv], ["set", "numbers/" + num, { gen: 0, on: false }]];
   if (old?.key && old.key !== key) ops.push(["del", "activations/" + old.key]);
@@ -154,7 +154,7 @@ page("person", "ملف العضو", async (r, [num], ctx) => {
   const p = await get("people/" + num), full = seeAll() || has("reg"), q = full ? await get("private/" + num) : null, n = await get("numbers/" + num), stu = p.type === "stu", ed = mgr() || (has("reg") && stu);
   ctx.head(p.name, `الرقم ${num}`);
   const F = await list("fees", where("num", "==", num)).catch(() => []), kv = (a, b) => (b ? `<li><div class="gr mut">${a}</div><b class="b"><bdi>${esc(b)}</bdi></b></li>` : "");
-  const sib = stu && p.phone ? (await people()).filter(x => x.type === "stu" && x.num !== num && x.phone.slice(-9) === p.phone.slice(-9)) : [];
+  const sib = stu ? await sibs(p) : [];
   r.innerHTML = `<section class="card"><div class="bt"><h2>${stu ? "طالب" : (p.roles || []).map(x => ROLES[x]?.[0]).join("، ") || "مشرف"}</h2>${stTag(p.status)}</div><ul class="ls">${kv("الصف", p.grade)}${kv("المدرسة", q?.school)}${kv("تاريخ الميلاد", q?.dob && dmy(q.dob))}${kv(q?.idk || "رقم الوثيقة", q?.nid)}${kv("السكن", q?.city)}${kv("هاتف التواصل" + (q?.who ? ` (${q.who})` : ""), p.phone)}${kv("هاتف الطالب", q?.phone2)}${kv("التخصص", q?.spec)}${kv("الوظيفة", q?.job)}${kv("تاريخ التسجيل", p.joined && dmy(p.joined))}${kv("الحساب", n?.on ? "مفعّل" : "غير مفعّل")}</ul>
   <div class="row"><a class="btn soft" href="tel:${esc(p.phone)}">${ICONS.phone}اتصال</a>${n?.on ? `<a class="btn soft" target="_blank" rel="noopener" href="${esc(waLink(p.phone, "السلام عليكم ورحمة الله\n"))}">${ICONS.wa}واتساب</a>` : `<a class="btn soft" target="_blank" rel="noopener" href="${esc(waLink(p.phone, waWelcome(p)))}">${ICONS.wa}إرسال الرقم</a>`}</div>${ed ? '<div class="row"><button class="btn" id="ed">تعديل البيانات</button></div>' : ""}</section>
   ${sib.length ? `<section class="card"><h2>إخوته في النادي</h2>${sib.map(x => `<a class="lr" href="#person/${x.num}"><div class="gr"><b>${esc(x.name)}</b></div>${ICONS.chev}</a>`).join("")}</section>` : ""}
@@ -169,14 +169,15 @@ page("person", "ملف العضو", async (r, [num], ctx) => {
   if ($("#mv", r)) $("#mv", r).onclick = async () => { const L = (await list("sections", where("term", "==", S.term.id))).sort(byName); form("نقل الطالب", [{ k: "s", l: "الشعبة", t: "sel", req: 0, v: p.sec, o: [["", "بلا شعبة"], ...L.map(s => [s.id, s.name])] }], async v => { if (v.s === p.sec) return; const old = await get(`sections/${p.sec}/st/${num}`); await batch([...(old ? [["upd", `sections/${p.sec}/st/${num}`, { on: false }]] : []), ["upd", "people/" + num, { sec: v.s, prev: p.sec }]]); if (v.s) await assign(S.term, L.find(s => s.id === v.s), [p]); toast("تم النقل"); ctx.again(); }); };
   if ($("#rs", r)) $("#rs", r).onclick = async e => { const b = e.currentTarget; if (await ask("سيُلغى دخوله الحالي، ويفعّل حسابه من جديد ببياناته. هل تتابع؟", "إعادة التعيين")) busy(b, async () => { const u = await list("users", where("num", "==", num)); await batch([["upd", "numbers/" + num, { gen: increment(1), on: false }], ...u.map(x => ["del", "users/" + x.id])]); audit("إعادة تعيين حساب " + num); toast("تمت إعادة التعيين"); ctx.again(); }); };
 });
+export const sibs = async p => (p?.phone ? (await list("people", where("p9", "==", phone9(p.phone)))).filter(x => x.type === "stu" && x.num !== p.num) : []);
 const site = () => location.origin + location.pathname.replace(/index\.html$/, "");
 export const waWelcome = p => `السلام عليكم ورحمة الله\nأهلاً بكم في نادي لقمان التربوي.\nرقم ${p.name.split(" ")[0]} في نادي لقمان: ${p.num}\nفعّلوا الحساب من هنا: ${site()}\nستحتاجون هاتف التواصل وتاريخ الميلاد ورقم الوثيقة.`;
 
 // ---------- الطلبات ----------
 let AF = "new";
 page("apps", "طلبات التسجيل", async (r, _, ctx) => {
-  const A = (await list("apps")).sort((a, b) => (b.at?.seconds || 0) - (a.at?.seconds || 0)), L = A.filter(a => a.st === AF), ed = mgr() || has("reg"), P = await people();
-  r.innerHTML = seg([["new", `جديدة (${A.filter(a => a.st === "new").length})`], ["wait", "الاحتياط"], ["no", "المرفوضة"]], AF) + (L.length ? L.map(a => { const dup = P.find(p => p.name === a.name), sib = P.filter(p => p.type === "stu" && p.phone.slice(-9) === a.phone.slice(-9)); return `<section class="card"><h2>${esc(a.name)}</h2>${dup ? `<div class="al warn mt">يوجد عضو بالاسم نفسه، رقمه <bdi>${dup.num}</bdi></div>` : ""}<ul class="ls">${[["الصف", a.grade], ["المدرسة", a.school], ["تاريخ الميلاد", dmy(a.dob)], [a.idk, a.nid], ["السكن", a.city], [`هاتف ${a.who}`, a.phone], ["هاتف الطالب", a.phone2], ["إخوته", sib.map(s => s.name).join("، ")]].filter(x => x[1]).map(x => `<li><div class="gr mut">${esc(x[0])}</div><b class="b"><bdi>${esc(x[1])}</bdi></b></li>`).join("")}</ul>${ed ? `<div class="row">${AF !== "no" ? `<button class="btn soft redt" data-a="no|${a.id}">رفض</button>` : ""}${AF === "new" ? `<button class="btn soft" data-a="wait|${a.id}">احتياط</button>` : ""}<button class="btn" data-a="ok|${a.id}">قبول</button></div>` : ""}</section>`; }).join("") : `<div class="card">${empty(AF === "new" ? "لا توجد طلبات جديدة." : "القائمة فارغة.")}</div>`);
+  const A = (await list("apps")).sort((a, b) => (b.at?.seconds || 0) - (a.at?.seconds || 0)), L = A.filter(a => a.st === AF), ed = mgr() || has("reg"), P = L.length ? (await Promise.all([...Array(Math.ceil(L.length / 30)).keys()].flatMap(i => { const c = L.slice(i * 30, i * 30 + 30), u = f => [...new Set(c.map(f))]; return [list("people", where("name", "in", u(a => a.name))), list("people", where("p9", "in", u(a => phone9(a.phone))))]; }))).flat().filter((p, i, a) => a.findIndex(x => x.num === p.num) === i) : [];
+  r.innerHTML = seg([["new", `جديدة (${A.filter(a => a.st === "new").length})`], ["wait", "الاحتياط"], ["no", "المرفوضة"]], AF) + (L.length ? L.map(a => { const dup = P.find(p => p.name === a.name), sib = P.filter(p => p.type === "stu" && p.p9 === phone9(a.phone)); return `<section class="card"><h2>${esc(a.name)}</h2>${dup ? `<div class="al warn mt">يوجد عضو بالاسم نفسه، رقمه <bdi>${dup.num}</bdi></div>` : ""}<ul class="ls">${[["الصف", a.grade], ["المدرسة", a.school], ["تاريخ الميلاد", dmy(a.dob)], [a.idk, a.nid], ["السكن", a.city], [`هاتف ${a.who}`, a.phone], ["هاتف الطالب", a.phone2], ["إخوته", sib.map(s => s.name).join("، ")]].filter(x => x[1]).map(x => `<li><div class="gr mut">${esc(x[0])}</div><b class="b"><bdi>${esc(x[1])}</bdi></b></li>`).join("")}</ul>${ed ? `<div class="row">${AF !== "no" ? `<button class="btn soft redt" data-a="no|${a.id}">رفض</button>` : ""}${AF === "new" ? `<button class="btn soft" data-a="wait|${a.id}">احتياط</button>` : ""}<button class="btn" data-a="ok|${a.id}">قبول</button></div>` : ""}</section>`; }).join("") : `<div class="card">${empty(AF === "new" ? "لا توجد طلبات جديدة." : "القائمة فارغة.")}</div>`);
   $$("[data-seg]", r).forEach(b => (b.onclick = () => { AF = b.dataset.seg; ctx.again(); }));
   $$("[data-a]", r).forEach(b => (b.onclick = async () => {
     const [k, id] = b.dataset.a.split("|"), a = A.find(x => x.id === id);
@@ -210,7 +211,7 @@ export async function supStats(term, P) {
 export const supCard = o => { const b = (l, a, n) => `<div class="mt"><div class="bt"><span>${l}</span><b><bdi>${n ? Math.round((a / n) * 100) + "%" : "—"}</bdi></b></div><div class="bar"><i style="width:${n ? (a / n) * 100 : 0}%"></i></div></div>`; return `<section class="card"><h2>${esc(o.name)}</h2><p class="mut sm">${esc(o.secs.join("، "))}، ${cnt(o.n, "لقاء مضى", "لقاءان مضيا", "لقاءات مضت", "لقاءً مضى")}</p>${b("حضور المشرف", o.came, o.reg)}${b("كتابة المحاور", o.tp, o.n)}${b("تسجيل حضور الطلاب", o.done, o.n)}${o.late ? `<p class="mut sm mt">تأخر ${o.late === 1 ? "مرة" : o.late === 2 ? "مرتين" : o.late + " مرات"}</p>` : ""}</section>`; };
 page("sups", "متابعة المشرفين", async r => {
   if (!S.term) { r.innerHTML = `<div class="card">${empty("لا يوجد فصل جارٍ.")}</div>`; return; }
-  const L = await supStats(S.term, await people());
+  const secs = await list("sections", where("term", "==", S.term.id)), P = (await Promise.all([...new Set(secs.flatMap(s => s.staff || []))].map(n => get("people/" + n)))).filter(Boolean), L = await supStats(S.term, P);
   r.innerHTML = `<p class="mut sm">يُسجَّل حضور المشرف من صفحة اللقاء، زر «المشرف».</p>${L.length ? L.map(supCard).join("") : `<div class="card">${empty("لم يُعيَّن مشرفون بعد.")}</div>`}`;
 });
 
@@ -225,12 +226,12 @@ page("set", "الإعدادات", async (r, _, ctx) => {
   r.innerHTML = `<section class="card"><h2>متى يظهر التنبيه؟</h2><p class="mut sm">عدد المرات خلال الفصل.</p><ul class="ls">${F.map(([k, l]) => `<li><div class="gr">${l}</div><b><bdi>${A[k]}</bdi></b></li>`).join("")}</ul><button class="btn soft mt" id="e">تعديل الأعداد</button></section>`;
   $("#e", r).onclick = () => form("حدود التنبيهات", F.map(([k, l]) => ({ k, l, t: "num", req: 1, v: A[k], half: 1 })), async v => { if (Object.values(v).some(n => n < 1)) return toast("أقل عدد هو 1", true), false; await set("settings/main", { alerts: v }, { merge: true }); S.set = { ...S.set, alerts: v }; toast("حُفظت الأعداد"); ctx.again(); });
 });
-page("audit", "سجل العمليات", async r => { const L = await list("audit", orderBy("at", "desc"), limit(100)); r.innerHTML = `<section class="card">${L.length ? `<ul class="ls">${L.map(x => `<li><div class="gr">${esc(x.t)}<small>${esc(x.name)}، ${x.at?.toDate ? x.at.toDate().toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" }) : ""}</small></div></li>`).join("")}</ul>` : empty("السجل فارغ.")}</section>`; });
+page("audit", "سجل العمليات", async r => { const L = await list("audit", orderBy("at", "desc"), limit(100)); r.innerHTML = `<section class="card">${L.length ? `<ul class="ls">${L.map(x => `<li><div class="gr">${esc(x.t)}<small>${esc(x.name)}، ${stamp(x.at)}</small></div></li>`).join("")}</ul>` : empty("السجل فارغ.")}</section>`; });
 
 // نسخة كاملة في ملف واحد على جهاز المدير
 page("backup", "النسخ الاحتياطي", async r => {
   let last = ""; try { last = localStorage.getItem("lq_bk") || ""; } catch {}
-  r.innerHTML = `<section class="card"><h2>نسخة كاملة</h2><p>ملف واحد فيه الأعضاء والفصول والحضور والمالية. احفظه في مكان خاص، ففيه بيانات الطلاب.</p>${last ? `<p class="mut sm mt">آخر نسخة من هذا الجهاز: <bdi>${dmy(last)}</bdi></p>` : ""}<button class="btn mt" id="b">تنزيل النسخة</button></section><section class="card"><h2>استعادة نسخة</h2><p>تُعيد بيانات الملف كما كانت يوم حفظه. ما أُضيف بعد ذلك اليوم يبقى، وما تغيّر يعود إلى حاله القديم.</p><div class="f"><label for="rf">ملف النسخة</label><input id="rf" type="file" accept=".json,application/json"></div><button class="btn soft redt mt" id="rb">استعادة</button></section>`;
+  r.innerHTML = `<section class="card"><h2>نسخة كاملة</h2><p>ملف واحد فيه الأعضاء والفصول والحضور والمالية. احفظه في مكان خاص، ففيه بيانات الطلاب.</p>${last ? `<p class="mut sm mt">آخر نسخة من هذا الجهاز: <bdi>${dmy(last)}</bdi></p>` : ""}<button class="btn mt" id="b">تنزيل النسخة</button></section><section class="card"><h2>استعادة نسخة</h2><p>تُعيد بيانات الملف كما كانت يوم حفظه. ما أُضيف بعد ذلك اليوم يبقى، وما تغيّر يعود إلى حاله القديم.</p><div class="mt">${fileIn("rf", ".json,application/json", "اختيار ملف النسخة")}</div><button class="btn soft redt mt" id="rb">استعادة</button></section>`;
   $("#rb", r).onclick = async e => {
     const b = e.currentTarget, f = $("#rf", r).files[0];
     if (!f) return toast("اختر ملف النسخة أولاً", true);

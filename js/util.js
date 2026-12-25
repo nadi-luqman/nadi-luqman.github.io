@@ -5,7 +5,7 @@ export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 export const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 export const en = v => String(v ?? "").replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632).replace(/[۰-۹]/g, d => d.charCodeAt(0) - 1776);
 export const pad4 = n => en(n).replace(/\D/g, "").padStart(4, "0").slice(-4);
-const phone9 = p => en(p).replace(/\D/g, "").slice(-9);
+export const phone9 = p => en(p).replace(/\D/g, "").slice(-9);
 export const normId = n => en(n).replace(/[^0-9A-Za-z]/g, "").toUpperCase();
 async function sha(t) {
   const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
@@ -22,6 +22,7 @@ export const D = s => new Date(s + "T12:00");
 export const addDays = (s, n) => { const d = D(s); d.setDate(d.getDate() + n); return iso(d); };
 export const dm = s => (s ? `${+s.slice(8, 10)}/${+s.slice(5, 7)}` : "—");
 export const dmy = s => (s ? `${dm(s)}/${s.slice(0, 4)}` : "—");
+export const stamp = t => { if (!t?.toDate) return ""; const d = t.toDate(); return `<bdi>${dmy(iso(d))}</bdi> الساعة <bdi>${hm(`${d.getHours()}:${p2(d.getMinutes())}`)}</bdi>${d.getHours() < 12 ? " ص" : " م"}`; };
 export const dayN = s => DAYS[D(s).getDay()];
 export const hm = t => { if (!t) return ""; const [h, m] = t.split(":").map(Number); return `${h % 12 || 12}:${p2(m)}`; };
 export const span = (a, b) => `<bdi>${hm(a)}</bdi> – <bdi>${hm(b)}</bdi>`;

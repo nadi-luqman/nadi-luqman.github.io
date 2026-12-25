@@ -1,6 +1,6 @@
 // نقطة البداية: الجلسة، والرئيسية، والإعلانات، والحساب
 import { EmailAuthProvider, onAuthStateChanged, reauthenticateWithCredential, signOut, updatePassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { add, auth, clearCache, get, list, upd, where, del } from "./fb.js";
+import { add, count, auth, clearCache, get, list, upd, where, del } from "./fb.js";
 import { ICONS } from "./icons.js";
 import { go, leave, modeSeg, page, render, setMode } from "./nav.js";
 import { fonts, im, sendCanvas, shrink } from "./image.js";
@@ -8,7 +8,7 @@ import "./club.js";
 import "./plan.js";
 import { DEFAULTS, ROLES, S, canLead, has, isStu, mgr, seeAll } from "./state.js";
 import { $, $$, addDays, byName, dm, esc, today } from "./util.js";
-import { ask, busy, empty, form, sheet, tag, toast } from "./ui.js";
+import { ask, busy, empty, fileIn, form, sheet, tag, toast } from "./ui.js";
 import { kd, pwBad, pwFields, rules, show } from "./auth.js";
 import { heroTop, studentHome } from "./student.js";
 import { mySections, supCards } from "./sec.js";
@@ -22,8 +22,8 @@ page("home", "الرئيسية", async (r, _, ctx) => {
   ctx.head("أهلاً " + f, new Date().getHours() < 12 ? "صباح الخير" : "مساء الخير");
   let h = secs.length ? await supCards(secs) : "";
   if (seeAll() || has("reg")) {
-    const [n, P, all] = await Promise.all([list("apps", where("st", "==", "new")), list("people"), seeAll() && S.term ? list("sections", where("term", "==", S.term.id)) : []]);
-    h += `<section class="card"><h2>${S.term ? esc(S.term.name) : "لا يوجد فصل جارٍ"}</h2><div class="k3"><div><b>${P.filter(p => p.type === "stu" && p.sec).length}</b><span>طالب</span></div><div><b>${all.length || "—"}</b><span>شعبة</span></div><div><b>${n.length}</b><span>طلب جديد</span></div></div>${all.sort(byName).map(s => `<a class="lr" href="#sec/${s.id}"><div class="gr"><b>${esc(s.name)}</b><small>${esc(s.supNames || "بلا مشرف")}</small></div>${ICONS.chev}</a>`).join("")}${!S.term && mgr() ? '<a class="btn mt" href="#terms">تجهيز الفصل</a>' : ""}</section>`;
+    const [n, all] = await Promise.all([list("apps", where("st", "==", "new")), S.term ? list("sections", where("term", "==", S.term.id)) : []]), stuN = all.length ? await count("people", where("sec", "in", all.map(s => s.id).slice(0, 30))) : 0;
+    h += `<section class="card"><h2>${S.term ? esc(S.term.name) : "لا يوجد فصل جارٍ"}</h2><div class="k3"><div><b>${stuN}</b><span>طالب</span></div><div><b>${all.length || "—"}</b><span>شعبة</span></div><div><b>${n.length}</b><span>طلب جديد</span></div></div>${all.sort(byName).map(s => `<a class="lr" href="#sec/${s.id}"><div class="gr"><b>${esc(s.name)}</b><small>${esc(s.supNames || "بلا مشرف")}</small></div>${ICONS.chev}</a>`).join("")}${!S.term && mgr() ? '<a class="btn mt" href="#terms">تجهيز الفصل</a>' : ""}</section>`;
   }
   if (secs.length && S.term && !seeAll()) h += '<a class="btn soft" href="#mine">التزامي كمشرف</a>';
   r.innerHTML = h || `<section class="hero"><img class="fth" src="feather.svg" alt="">${heroTop(S.me.name, "رقمك في نادي لقمان <bdi>" + S.num + "</bdi>")}</section>${canLead() ? "" : `<div class="card">${empty("لم تُسند إليك شعبة بعد.")}</div>`}`;
@@ -44,7 +44,7 @@ page("ann", "الإعلانات", async (r, _, ctx) => {
   const L = await anns(), secs = isStu() ? [] : seeAll() || has("media") ? (S.term ? await list("sections", where("term", "==", S.term.id)) : []) : await mySections(), all = mgr() || has("media"), can = all || (!isStu() && !seeAll() && secs.length), nm = id => (id === "all" ? "كل النادي" : secs.find(s => s.id === id)?.name || "الشعبة");
   LS.s("lq_ann", L[0]?.d + L[0]?.id); S.newAnn = false;
   r.innerHTML = `${can ? '<button class="btn" id="n">إعلان جديد</button>' : ""}${L.length ? L.map(a => `<article class="card">${a.img ? `<img src="${esc(a.img)}" alt="" style="display:block;width:100%;border-radius:16px;margin-bottom:12px">` : ""}<h2>${esc(a.t)}</h2><p style="white-space:pre-line">${esc(a.b)}</p><p class="mut sm mt">${isStu() ? "" : nm(a.to) + "، "}<bdi>${dm(a.d)}</bdi>${a.end && a.end < today() ? "، انتهى" : ""}</p>${all || a.by === S.num ? `<button class="link" data-e="${a.id}">تعديل</button>` : ""}</article>`).join("") : `<div class="card">${empty("لا توجد إعلانات.")}</div>`}`;
-  const ed = a => { const s = form(a ? "تعديل الإعلان" : "إعلان جديد", [{ k: "t", l: "العنوان", req: 1, v: a?.t, max: 100 }, { k: "b", l: "النص", t: "area", req: 1, rows: 5, max: 2000, v: a?.b }, { k: "to", l: "لمن؟", t: "sel", req: 1, v: a?.to, o: [...(all ? [["all", "كل النادي"]] : []), ...secs.map(x => [x.id, x.name])] }, { k: "end", l: "يختفي بعد", t: "date", v: a ? a.end : addDays(today(), 14) }], async (v, w) => { const f = $("#im", w).files[0], d = { ...v, img: f ? await shrink(f) : $("#rmi", w)?.checked ? "" : a?.img || "" }; const { to, ...x } = d, at = z => (z === "all" ? "ann" : `sections/${z}/ann`); if (a && a.to === to) await upd(`${at(to)}/${a.id}`, x); else { await add(at(to), { ...x, d: a?.d || today(), by: a?.by || S.num }); if (a) await del(`${at(a.to)}/${a.id}`); } toast(a ? "حُفظ التعديل" : "نُشر الإعلان"); ctx.again(); }, { ok: a ? "حفظ" : "نشر", onDel: a && (async () => { if (!(await ask("حذف هذا الإعلان؟", "حذف"))) return false; await del(`${a.to === "all" ? "ann" : `sections/${a.to}/ann`}/${a.id}`); ctx.again(); }) }); $(".fs", s.w).insertAdjacentHTML("beforeend", `<div class="f"><label for="im">صورة <i class="opt">اختياري</i></label><input id="im" type="file" accept="image/*">${a?.img ? '<label class="chk"><input type="checkbox" id="rmi"><span>إزالة الصورة الحالية</span></label>' : ""}</div>`); };
+  const ed = a => { const s = form(a ? "تعديل الإعلان" : "إعلان جديد", [{ k: "t", l: "العنوان", req: 1, v: a?.t, max: 100 }, { k: "b", l: "النص", t: "area", req: 1, rows: 5, max: 2000, v: a?.b }, { k: "to", l: "لمن؟", t: "sel", req: 1, v: a?.to, o: [...(all ? [["all", "كل النادي"]] : []), ...secs.map(x => [x.id, x.name])] }, { k: "end", l: "يختفي بعد", t: "date", v: a ? a.end : addDays(today(), 14) }], async (v, w) => { const f = $("#im", w).files[0], d = { ...v, img: f ? await shrink(f) : $("#rmi", w)?.checked ? "" : a?.img || "" }; const { to, ...x } = d, at = z => (z === "all" ? "ann" : `sections/${z}/ann`); if (a && a.to === to) await upd(`${at(to)}/${a.id}`, x); else { await add(at(to), { ...x, d: a?.d || today(), by: a?.by || S.num }); if (a) await del(`${at(a.to)}/${a.id}`); } toast(a ? "حُفظ التعديل" : "نُشر الإعلان"); ctx.again(); }, { ok: a ? "حفظ" : "نشر", onDel: a && (async () => { if (!(await ask("حذف هذا الإعلان؟", "حذف"))) return false; await del(`${a.to === "all" ? "ann" : `sections/${a.to}/ann`}/${a.id}`); ctx.again(); }) }); $(".fs", s.w).insertAdjacentHTML("beforeend", `<div class="f"><label>صورة <i class="opt">اختياري</i></label>${fileIn("im", "image/*", "اختيار صورة")}${a?.img ? '<label class="chk"><input type="checkbox" id="rmi"><span>إزالة الصورة الحالية</span></label>' : ""}</div>`); };
   if (can) $("#n", r).onclick = () => ed();
   $$("[data-e]", r).forEach(b => (b.onclick = () => ed(L.find(a => a.id === b.dataset.e))));
 });
@@ -105,6 +105,6 @@ window.__enter = enter;
 // الأجهزة الضعيفة: بطاقات سادة بالألوان نفسها بدل الزجاج
 if ((navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2 && /Android/.test(navigator.userAgent))) document.documentElement.classList.add("lite");
 addEventListener("hashchange", () => S.user && render());
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && S.user && Date.now() - (S.hid || Date.now()) > 60000 && !$(".mdl,.tour")) { clearCache(); if (!location.hash.startsWith("#meet")) render(true); } else S.hid = Date.now(); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && S.user && Date.now() - (S.hid || Date.now()) > 300000 && !$(".mdl,.tour")) { clearCache(); if (!location.hash.startsWith("#meet")) render(true); } else S.hid = Date.now(); });
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 onAuthStateChanged(auth, enter);
