@@ -25,6 +25,21 @@ service cloud.firestore {
     function only(k) { return N().diff(resource.data).affectedKeys().hasOnly(k); }
     function txt(k, n) { return N().get(k, '') is string && N().get(k, '').size() <= n; }
 
+    // التعبئة: لليوم نفسه وضمن الوقت، بساعة الخادم وتوقيت عمّان. ce وقت الإغلاق بالدقائق، وقد يكون في اليوم التالي
+    function ownKey(id) { return hasUser() && id.matches('^(final|[0-9]+)_' + myNum() + '$'); }
+    function dayMs(dn) { return request.time.toMillis() - (dn * 86400000 - 10800000); }
+    function canFill(c, id) {
+      return N().keys().hasOnly(['num', 'dn', 'a', 'at']) && N().num == myNum() && N().dn is int && id == string(N().dn) + '_' + myNum()
+        && N().a is string && N().a.size() <= 8000 && N().at == request.time
+        && c.vis == true && c.get('done', false) != true && N().dn >= c.fd && N().dn <= c.td
+        && dayMs(N().dn) >= c.o * 60000 && dayMs(N().dn) < c.ce * 60000
+        && get(/databases/$(db)/documents/terms/$(c.term)).data.get('comps', true) == true
+        && get(meRef()).data.status in ['مستمر', 'مستجد'];
+    }
+    function staffMark(id, k) {
+      return N().keys().hasOnly(['num', 'dn', k, 'at', 'by']) && id == string(N().dn) + '_' + N().num && N().by == myNum() && N().at == request.time
+        && N().get(k, 0) is string && N().get(k, '').size() <= 8000;
+    }
     match /settings/{id} {
       allow read: if hasUser();
       allow write: if role('admin');
@@ -137,14 +152,53 @@ service cloud.firestore {
         allow create: if mgr() || role('media') || (sup(s) && N().by == myNum());
         allow update, delete: if mgr() || role('media') || (sup(s) && resource.data.by == myNum());
       }
-      // مسابقات الشعبة، ودرجاتها لا يراها الطلاب
-      match /comps/{id} {
-        allow read: if seeAll() || stu(s) || sup(s);
-        allow write: if mgr() || sup(s);
-      }
-      match /scores/{id} {
-        allow read: if seeAll() || sup(s);
-        allow write: if mgr() || sup(s);
+      // مسابقات الشعبة: يديرها مشرفها
+      match /comps/{cid} {
+        function cRef() { return /databases/$(db)/documents/sections/$(s)/comps/$(cid); }
+        function C() { return get(cRef()).data; }
+        function runs() { return mgr() || sup(s); }
+        function inIt() { return stu(s); }
+        allow read: if seeAll() || runs() || (inIt() && resource.data.vis == true);
+        allow create, update, delete: if runs();
+        match /fills/{id} {
+          allow get: if seeAll() || runs() || ownKey(id);
+          allow list: if seeAll() || runs();
+          allow create, update: if (runs() && staffMark(id, 'a'))
+            || (inIt() && ownKey(id) && canFill(C(), id)
+              && !(exists(/databases/$(db)/documents/sections/$(s)/comps/$(cid)/flags/$(myNum())) && get(/databases/$(db)/documents/sections/$(s)/comps/$(cid)/flags/$(myNum())).data.k == 'out')
+              && (C().join != 'opt' || exists(/databases/$(db)/documents/sections/$(s)/comps/$(cid)/joins/$(myNum()))));
+          allow delete: if runs() && C().st == 'del';
+        }
+        match /rates/{id} {
+          allow get: if seeAll() || runs() || ownKey(id);
+          allow list: if seeAll() || runs();
+          allow create, update: if runs() && staffMark(id, 'r');
+          allow delete: if runs() && C().st == 'del';
+        }
+        match /flags/{num} {
+          allow get: if seeAll() || runs() || (hasUser() && myNum() == num);
+          allow list: if seeAll() || runs();
+          allow write: if runs();
+        }
+        match /joins/{num} {
+          allow get: if seeAll() || runs() || (hasUser() && myNum() == num);
+          allow list: if seeAll() || runs();
+          allow create: if inIt() && myNum() == num && C().vis == true && C().join == 'opt' && C().get('done', false) != true
+            && N().keys().hasOnly(['at']) && N().at == request.time;
+          allow delete: if runs();
+        }
+        // المنشور للطلاب: لا يُقرأ قبل وقت الإعلان
+        match /rank/{id} {
+          allow get: if seeAll() || runs() || (inIt() && C().vis == true && resource.data.pub <= request.time.toMillis());
+          allow list, write: if runs();
+        }
+        match /mine/{id} {
+          allow get: if seeAll() || runs() || (ownKey(id) && C().vis == true && resource.data.pub <= request.time.toMillis());
+          allow list, write: if runs();
+        }
+        match /pts/{id} { allow read: if seeAll() || runs(); allow write: if runs(); }
+        match /priv/{id} { allow read: if seeAll() || runs(); allow write: if runs(); }
+        match /log/{id} { allow read: if seeAll() || runs(); allow create: if runs() && N().by == myNum() && N().at == request.time; allow delete: if runs() && C().st == 'del'; }
       }
       // رسائل الأهل للمشرف
       match /msgs/{id} {
@@ -186,14 +240,53 @@ service cloud.firestore {
       allow write: if role('finance');
     }
 
-    // ---------- مسابقات النادي ----------
-    match /comps/{id} {
-      allow read: if hasUser();
-      allow write: if mgr();
-    }
-    match /scores/{id} {
-      allow read: if seeAll();
-      allow write: if mgr();
+    // ---------- مسابقات النادي: يديرها المدير ----------
+    match /comps/{cid} {
+      function cRef() { return /databases/$(db)/documents/comps/$(cid); }
+      function C() { return get(cRef()).data; }
+      function runs() { return mgr(); }
+      function inIt() { return hasUser() && get(meRef()).data.type == 'stu' && get(meRef()).data.get('sec', '') != ''; }
+      allow read: if seeAll() || runs() || (hasUser() && resource.data.vis == true);
+      allow create, update, delete: if runs();
+      match /fills/{id} {
+        allow get: if seeAll() || runs() || ownKey(id);
+        allow list: if seeAll() || runs();
+        allow create, update: if (runs() && staffMark(id, 'a'))
+          || (inIt() && ownKey(id) && canFill(C(), id)
+            && !(exists(/databases/$(db)/documents/comps/$(cid)/flags/$(myNum())) && get(/databases/$(db)/documents/comps/$(cid)/flags/$(myNum())).data.k == 'out')
+            && (C().join != 'opt' || exists(/databases/$(db)/documents/comps/$(cid)/joins/$(myNum()))));
+        allow delete: if runs() && C().st == 'del';
+      }
+      match /rates/{id} {
+        allow get: if seeAll() || runs() || ownKey(id);
+        allow list: if seeAll() || runs();
+        allow create, update: if runs() && staffMark(id, 'r');
+        allow delete: if runs() && C().st == 'del';
+      }
+      match /flags/{num} {
+        allow get: if seeAll() || runs() || (hasUser() && myNum() == num);
+        allow list: if seeAll() || runs();
+        allow write: if runs();
+      }
+      match /joins/{num} {
+        allow get: if seeAll() || runs() || (hasUser() && myNum() == num);
+        allow list: if seeAll() || runs();
+        allow create: if inIt() && myNum() == num && C().vis == true && C().join == 'opt' && C().get('done', false) != true
+          && N().keys().hasOnly(['at']) && N().at == request.time;
+        allow delete: if runs();
+      }
+      // المنشور للطلاب: لا يُقرأ قبل وقت الإعلان
+      match /rank/{id} {
+        allow get: if seeAll() || runs() || (inIt() && C().vis == true && resource.data.pub <= request.time.toMillis());
+        allow list, write: if runs();
+      }
+      match /mine/{id} {
+        allow get: if seeAll() || runs() || (ownKey(id) && C().vis == true && resource.data.pub <= request.time.toMillis());
+        allow list, write: if runs();
+      }
+      match /pts/{id} { allow read: if seeAll() || runs(); allow write: if runs(); }
+      match /priv/{id} { allow read: if seeAll() || runs(); allow write: if runs(); }
+      match /log/{id} { allow read: if seeAll() || runs(); allow create: if runs() && N().by == myNum() && N().at == request.time; allow delete: if runs() && C().st == 'del'; }
     }
 
     // ---------- الأنشطة ----------
