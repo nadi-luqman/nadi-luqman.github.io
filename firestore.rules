@@ -41,8 +41,9 @@ service cloud.firestore {
         && N().get(k, 0) is string && N().get(k, '').size() <= 8000;
     }
     match /settings/{id} {
-      allow read: if hasUser();
-      allow write: if role('admin');
+      allow get: if id == 'reg' || hasUser();
+      allow list: if hasUser();
+      allow write: if role('admin') || (id == 'reg' && mgr());
     }
     match /meta/{id} {
       allow read, write: if mgr() || role('reg');
@@ -91,8 +92,11 @@ service cloud.firestore {
     }
 
     // ---------- طلبات التسجيل ----------
+    // باب التسجيل يفتحه المدير ويغلقه من إعدادات الفصل
+    function regRefS() { return /databases/$(db)/documents/settings/reg; }
+    function regOpen() { return !exists(regRefS()) || get(regRefS()).data.open == true; }
     match /apps/{id} {
-      allow create: if N().st == 'new' && N().at == request.time
+      allow create: if regOpen() && N().st == 'new' && N().at == request.time
         && N().keys().hasOnly(['name', 'dob', 'idk', 'nid', 'grade', 'school', 'city', 'phone', 'who', 'phone2', 'key', 'st', 'at'])
         && N().name is string && N().name.size() > 5 && txt('name', 80) && txt('dob', 10) && txt('idk', 20) && txt('nid', 20)
         && txt('grade', 30) && txt('school', 80) && txt('city', 80) && txt('phone', 20) && txt('who', 20) && txt('phone2', 20)
@@ -126,7 +130,7 @@ service cloud.firestore {
 
       // اللقاءات والمهام: مستند واحد لكل شعبة
       match /x/{d} {
-        allow read: if seeAll() || stu(s) || sup(s);
+        allow read: if seeAll() || stu(s) || sup(s) || (d == 'meets' && role('finance')); // لحساب المنسحب
         allow write: if mgr() || sup(s);
       }
       // سجل الطالب في الشعبة: حضوره ومهامه
@@ -205,7 +209,7 @@ service cloud.firestore {
         allow read: if seeAll() || sup(s) || (hasUser() && resource.data.num == myNum());
         allow create: if stu(s) && N().num == myNum() && N().at == request.time && N().t is string && txt('t', 600)
           && N().keys().hasOnly(['num', 'name', 't', 'at']);
-        allow update: if (mgr() || sup(s)) && only(['seen']);
+        allow update: if (mgr() || sup(s)) && only(['seen', 're', 'reBy', 'reAt']) && txt('re', 600);
         allow delete: if mgr();
       }
     }
@@ -214,7 +218,7 @@ service cloud.firestore {
       allow read: if seeAll() || (hasUser() && resource.data.num == myNum());
       allow create: if hasUser() && N().num == myNum() && N().at == request.time && N().t is string && txt('t', 600)
         && N().keys().hasOnly(['num', 'name', 't', 'at']);
-      allow update: if mgr() && only(['seen']);
+      allow update: if mgr() && only(['seen', 're', 'reBy', 'reAt']) && txt('re', 600);
       allow delete: if mgr();
     }
     // حضور المشرفين: تسجّله الإدارة، ويراه صاحبه
