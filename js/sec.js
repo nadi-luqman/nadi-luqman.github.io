@@ -7,6 +7,7 @@ import { $, $$, D, addDays, alertsOf, buildMeets, byName, cnt, dayN, dm, esc, hi
 import { ask, busy, check, empty, field, form, oops, seg, sheet, table, tag, toast, vals } from "./ui.js";
 import { dayBox, heroTop, recCard, stintsCard, taskList, whereH } from "./student.js";
 import { planOf, weekOf, weekPlan } from "./plan.js";
+import { bindRun, homeRun, keyOf, runCard, runData } from "./run.js";
 import { QG, errT, hifzCtx, qForm, qName, qRows, qSheet, quranCard } from "./hifz.js";
 
 export async function mySections() {
@@ -94,6 +95,7 @@ export function schedule(L, after) {
   sheet("جدول الدوام", `<p class="mut sm">تُضاف لقاءات الفصل تلقائياً حسب هذا الجدول. ما سُجّل حضوره أو كُتبت محاوره لا يتغير.</p><div id="ds"></div><button class="btn soft mt" id="ad">إضافة يوم</button>${field({ k: "link", l: "رابط اللقاء الإلكتروني", v: sec.link, ph: "https://", h: "يظهر للطالب زر «دخول اللقاء» في اللقاءات الإلكترونية." })}${field({ k: "place", l: "مكان اللقاء الوجاهي", v: sec.place, max: 80, ph: "مثل: مسجد لقمان، القاعة الثانية" })}${field({ k: "map", l: "رابط المكان على الخريطة", v: sec.map, ph: "https://", h: "من تطبيق الخرائط: مشاركة، ثم نسخ الرابط." })}<div class="row"><button class="btn" id="sv">حفظ الجدول</button></div>`, (w, close) => {
     const draw = () => { $("#ds", w).innerHTML = days.map((d, i) => `<div class="tpe"><div class="fs"><div class="f half" style="margin:0"><label for="d${i}">اليوم</label><select id="d${i}" data-i="${i}" data-k="d">${[6, 0, 1, 2, 3, 4, 5].map(n => `<option value="${n}" ${n === d.d ? "selected" : ""}>${DAYS[n]}</option>`).join("")}</select></div><div class="f half" style="margin:0"><label for="k${i}">النوع</label><select id="k${i}" data-i="${i}" data-k="k">${Object.entries(KIND).map(([k, l]) => `<option value="${k}" ${k === d.k ? "selected" : ""}>${l}</option>`).join("")}</select></div><div class="f half"><label for="a${i}">من</label><input id="a${i}" type="time" value="${d.f}" data-i="${i}" data-k="f"></div><div class="f half"><label for="b${i}">إلى</label><input id="b${i}" type="time" value="${d.t}" data-i="${i}" data-k="t"></div></div><button class="link" data-rm="${i}">حذف هذا اليوم</button></div>`).join("") || `<p class="mut mt">لا توجد أيام بعد.</p>`;
       $$("[data-i]", w).forEach(e => (e.onchange = () => (days[e.dataset.i][e.dataset.k] = e.dataset.k === "d" ? +e.value : e.value)));
+      $$("[data-ph]", w).forEach(e => (e.onchange = () => { T[e.dataset.ph].ph = e.checked; $(`#p${e.dataset.ph}`, w).hidden = !e.checked; }));
       $$("[data-rm]", w).forEach(e => (e.onclick = () => (days.splice(e.dataset.rm, 1), draw()))); };
     draw();
     $("#ad", w).onclick = () => { days.push({ d: 6, k: days.length ? "on" : "in", f: days.length ? "17:00" : "10:00", t: days.length ? "18:00" : "13:00" }); draw(); };
@@ -128,8 +130,10 @@ page("meet", "اللقاء", async (r, [sid, mid, tab], ctx) => {
   $$("[data-seg]", r).forEach(b => (b.onclick = () => { swap(`#meet/${sid}/${mid}/${b.dataset.seg}`); ctx.again(); }));
   const b = $("#b", r);
   if (tab === "tp") {
-    b.innerHTML = `<section class="card"><h2>برنامج اللقاء</h2>${m.tp?.length ? tpHTML(m) : empty(ed ? "أضف المحاور ووقت كل محور. يراها الطلاب قبل اللقاء." : "لم تُكتب المحاور بعد.")}${ed ? `<button class="btn mt" id="et">${m.tp?.length ? "تعديل المحاور" : "كتابة المحاور"}</button>` : ""}</section>`;
-    if (ed) $("#et", b).onclick = async () => topicsEditor(m, { ...planOf(await get("plans/" + sec.term), await get(`sections/${sid}/x/plan`), L.term ? weekOf(L.term, m.d) : 0) }, async tp => { await upd(path, { [`m.${mid}.tp`]: tp }); toast("حُفظت المحاور"); ctx.again(); });
+    const X = await runData(sid);
+    if (m.tp?.length) bindRun(b, { [sid]: { sec, meets: L.meets, X } }, ctx.again);
+    b.innerHTML = m.tp?.length ? `${runCard(sec, m, X)}${ed ? '<button class="btn" id="et">تعديل المحاور</button>' : ""}` : `<section class="card"><h2>برنامج اللقاء</h2>${empty(ed ? "أضف المحاور ووقت كل محور. يراها الطلاب قبل اللقاء." : "لم تُكتب المحاور بعد.")}${ed ? '<button class="btn mt" id="et">كتابة المحاور</button>' : ""}</section>`;
+    if (ed) $("#et", b).onclick = async () => topicsEditor(m, { ...planOf(await get("plans/" + sec.term), await get(`sections/${sid}/x/plan`), L.term ? weekOf(L.term, m.d) : 0) }, X.photo?.m?.[mid] || {}, async (tp, ph) => { await upd(path, { [`m.${mid}.tp`]: tp }); if (JSON.stringify(ph) !== JSON.stringify(X.photo?.m?.[mid] || {})) await (X.photo ? upd(`sections/${sid}/x/photo`, { [`m.${mid}`]: ph }) : set(`sections/${sid}/x/photo`, { m: { [mid]: ph } })); toast("حُفظت المحاور"); ctx.again(); });
   } else if (m.off) b.innerHTML = `<div class="card">${empty("هذا اللقاء ملغى.")}</div>`;
   else if (!past) b.innerHTML = `<div class="card">${empty("يُفتح تسجيل الحضور يوم اللقاء.")}</div>`;
   else if (!R.length) b.innerHTML = `<div class="card">${empty("لا يوجد طلاب في الشعبة بعد.")}</div>`;
@@ -175,17 +179,17 @@ page("meet", "اللقاء", async (r, [sid, mid, tab], ctx) => {
     });
   };
 });
-const tpHTML = m => `<ol class="tl">${m.tp.map(x => `<li><time>${span(x.f, x.t)}</time><div><b>${esc(x.n)}</b>${x.x ? `<small>${esc(x.x)}</small>` : ""}</div></li>`).join("")}</ol>`;
 export const waAbsent = (s, m) => `السلام عليكم ورحمة الله\nنطمئن على ${s.name.split(" ")[0]}، فقد غاب عن لقاء ${dayN(m.d)} ${dm(m.d)}. نرجو أن يكون بخير، وننتظره في اللقاء القادم.\nنادي لقمان التربوي`;
 // محاور اللقاء: كل محور يبدأ حيث انتهى الذي قبله، ويمكن تغييره وترتيبه وحذفه
-function topicsEditor(m, plan, save) {
-  let T = structuredClone(m.tp || []);
-  const next = () => { const f = T.length ? T.at(-1).t : m.f; return { n: "", x: "", f, t: toHM(Math.min(mins(f) + 30, Math.max(mins(m.t), mins(f) + 5))) }; };
+function topicsEditor(m, plan, photo, save) {
+  let T = (m.tp || []).map((x, i) => { const k = keyOf(x, i); return { ...x, i: k, ph: k in photo, pn: photo[k] || "" }; });
+  const next = () => { const f = T.length ? T.at(-1).t : m.f; return { i: uid(), n: "", x: "", f, t: toHM(Math.min(mins(f) + 30, Math.max(mins(m.t), mins(f) + 5))) }; };
   if (!T.length) T = [next()];
   sheet("محاور اللقاء", `<p class="mut sm">اللقاء من ${span(m.f, m.t)}</p>${plan.v || plan.q ? `<div class="al ok"><span style="flex:1">خطة الأسبوع: ${esc([plan.v, plan.q].filter(Boolean).join("، "))}</span><button class="btn s" id="fp">إضافة</button></div>` : ""}<div id="ts"></div><button class="btn soft mt" id="ad">إضافة محور</button><div class="row"><button class="btn" id="sv">حفظ المحاور</button></div>`, (w, close) => {
     const draw = () => {
-      $("#ts", w).innerHTML = T.map((x, i) => `<div class="tpe"><div class="fs"><div class="f" style="margin:0"><label for="n${i}">المحور ${i + 1}</label><input id="n${i}" data-i="${i}" data-k="n" maxlength="80" placeholder="مثل: قيمة، سورة، لعبة" value="${esc(x.n)}"></div><div class="f half"><label for="f${i}">من</label><input id="f${i}" type="time" data-i="${i}" data-k="f" value="${x.f}"></div><div class="f half"><label for="t${i}">إلى</label><input id="t${i}" type="time" data-i="${i}" data-k="t" value="${x.t}"></div><div class="f"><label for="x${i}">التفاصيل <i class="opt">اختياري</i></label><textarea id="x${i}" rows="2" maxlength="500" data-i="${i}" data-k="x">${esc(x.x)}</textarea></div></div><div class="r"><button class="ib" data-mv="${i}|-1" aria-label="تقديم المحور" ${i ? "" : "disabled"}><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><button class="ib" data-mv="${i}|1" aria-label="تأخير المحور" ${i < T.length - 1 ? "" : "disabled"}><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><span style="flex:1"></span><button class="link" data-rm="${i}">حذف</button></div></div>`).join("");
+      $("#ts", w).innerHTML = T.map((x, i) => `<div class="tpe"><div class="fs"><div class="f" style="margin:0"><label for="n${i}">المحور ${i + 1}</label><input id="n${i}" data-i="${i}" data-k="n" maxlength="80" placeholder="مثل: قيمة، سورة، لعبة" value="${esc(x.n)}"></div><div class="f half"><label for="f${i}">من</label><input id="f${i}" type="time" data-i="${i}" data-k="f" value="${x.f}"></div><div class="f half"><label for="t${i}">إلى</label><input id="t${i}" type="time" data-i="${i}" data-k="t" value="${x.t}"></div><div class="f"><label for="x${i}">التفاصيل <i class="opt">اختياري</i></label><textarea id="x${i}" rows="2" maxlength="500" data-i="${i}" data-k="x">${esc(x.x)}</textarea></div></div><label class="chk"><input type="checkbox" data-ph="${i}" ${x.ph ? "checked" : ""}>مناسب للتصوير</label><input id="p${i}" data-i="${i}" data-k="pn" maxlength="100" placeholder="ملاحظة للإعلام، اختياري" aria-label="ملاحظة للإعلام" value="${esc(x.pn)}" ${x.ph ? "" : "hidden"}><div class="r"><button class="ib" data-mv="${i}|-1" aria-label="تقديم المحور" ${i ? "" : "disabled"}><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><button class="ib" data-mv="${i}|1" aria-label="تأخير المحور" ${i < T.length - 1 ? "" : "disabled"}><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><span style="flex:1"></span><button class="link" data-rm="${i}">حذف</button></div></div>`).join("");
       $$("[data-i]", w).forEach(e => (e.oninput = () => (T[e.dataset.i][e.dataset.k] = e.value)));
+      $$("[data-ph]", w).forEach(e => (e.onchange = () => { T[e.dataset.ph].ph = e.checked; $(`#p${e.dataset.ph}`, w).hidden = !e.checked; }));
       $$("[data-rm]", w).forEach(e => (e.onclick = () => (T.splice(e.dataset.rm, 1), draw())));
       // عند تبديل الترتيب يبقى زمن كل محور كما هو ويُعاد حساب البداية والنهاية
       $$("[data-mv]", w).forEach(e => (e.onclick = () => { const [i, s] = e.dataset.mv.split("|").map(Number), a = Math.min(i, i + s), f0 = T[a].f, p = T[a], q = T[a + 1], dp = mins(p.t) - mins(p.f), dq = mins(q.t) - mins(q.f); q.f = f0; q.t = toHM(mins(f0) + dq); p.f = q.t; p.t = toHM(mins(q.t) + dp); T[a] = q; T[a + 1] = p; draw(); }));
@@ -194,12 +198,12 @@ function topicsEditor(m, plan, save) {
     $("#ad", w).onclick = () => { T.push(next()); draw(); $(`#n${T.length - 1}`, w).focus(); };
     if ($("#fp", w)) $("#fp", w).onclick = e => { T = T.filter(x => x.n || x.x); for (const n of [plan.v && "القيمة: " + plan.v, plan.q && "السورة: " + plan.q].filter(Boolean)) T.push({ ...next(), n }); e.currentTarget.closest(".al").remove(); draw(); };
     $("#sv", w).onclick = e => {
-      const l = T.map(x => ({ n: x.n.trim(), x: x.x.trim(), f: x.f, t: x.t })).filter(x => x.n || x.x);
+      const l = T.map(x => ({ i: x.i, n: x.n.trim(), x: (x.x || "").trim(), f: x.f, t: x.t })).filter(x => x.n || x.x);
       if (l.some(x => !x.n)) return toast("اكتب اسم كل محور", true);
       if (l.some(x => !x.f || !x.t || x.t <= x.f)) return toast("راجع أوقات المحاور: النهاية بعد البداية", true);
       l.sort((a, b) => a.f.localeCompare(b.f));
       if (l.some((x, i) => i && x.f < l[i - 1].t)) return toast("يوجد محوران متداخلان في الوقت", true);
-      busy(e.currentTarget, async () => { await save(l); close(); });
+      busy(e.currentTarget, async () => { await save(l, Object.fromEntries(T.filter(x => x.ph && l.some(y => y.i === x.i)).map(x => [x.i, x.pn.trim()]))); close(); });
     };
   });
 }
@@ -223,9 +227,10 @@ page("stu", "الطالب", async (r, [sid, num], ctx) => {
 });
 
 // رئيسية المشرف
-export async function supCards(secs) {
-  return (await Promise.all(secs.map(async s => {
-    const L = await loadSec(s.id), wp = await weekPlan(s, L.term), n = nextMeet(L.meets), miss = undone(L).filter(m => m.id !== n?.id), R = await roster(s.id), tk = Object.keys((await get(`sections/${s.id}/x/tasks`))?.t || {}), nm = (await list(`sections/${s.id}/msgs`, orderBy("at", "desc"), limit(20))).filter(m => !m.seen).length, w = R.reduce((c, x) => c + tk.filter(k => x.k?.[k] === "done").length, 0), al = R.map(x => [x, alertsOf(statsAll(x, L.meets))]).filter(x => x[1].length);
+export async function supCards(secs, D = {}) {
+  const top = [], H = (await Promise.all(secs.map(async (s, i) => {
+    const [L, X] = await Promise.all([loadSec(s.id), runData(s.id)]); D[s.id] = { sec: s, meets: L.meets, X }; top[i] = homeRun(s, L.meets, X, secs.length > 1);
+    const wp = await weekPlan(s, L.term), n = nextMeet(L.meets), miss = undone(L).filter(m => m.id !== n?.id), R = await roster(s.id), tk = Object.keys((await get(`sections/${s.id}/x/tasks`))?.t || {}), nm = (await list(`sections/${s.id}/msgs`, orderBy("at", "desc"), limit(20))).filter(m => !m.seen).length, w = R.reduce((c, x) => c + tk.filter(k => x.k?.[k] === "done").length, 0), al = R.map(x => [x, alertsOf(statsAll(x, L.meets))]).filter(x => x[1].length);
     return `<section class="hero"><img class="fth" src="feather.svg" alt="">${heroTop(s.name, L.term?.name ? esc(L.term.name) : "")}<div class="hs"><div><b>${R.length}</b><span>الطلاب</span></div><div><b>${L.meets.filter(m => m.done).length} <i>من ${L.meets.filter(m => !m.off).length}</i></b><span>لقاء مسجّل</span></div></div><div class="row"><a class="btn white" href="#sec/${s.id}">فتح الشعبة</a><a class="btn hg" href="#sec/${s.id}/tasks">المهام${w ? ` (${w})` : ""}</a></div></section>
     ${wp ? `<a class="card" style="color:inherit;text-decoration:none" href="#plan/${s.term}/${s.id}"><div class="mut sm">خطة هذا الأسبوع</div><b>${esc([wp.v, wp.q].filter(Boolean).join("، "))}</b></a>` : ""}
     ${nm ? `<a class="al ok" style="text-decoration:none" href="#sec/${s.id}/msgs">${ICONS.notes}<span>${nm === 1 ? "رسالة جديدة من الأهل" : `رسائل جديدة من الأهل: ${nm}`}</span></a>` : ""}
@@ -233,4 +238,5 @@ export async function supCards(secs) {
     ${n ? `<section class="card"><div class="mr">${dayBox(n)}<div><div class="mut sm">اللقاء القادم، ${inDays(n.d)}</div><h2>${KIND[n.k]}، ${span(n.f, n.t)}</h2></div></div>${whereH(n, s)}<div class="row">${n.d === today() ? `<a class="btn" href="#meet/${s.id}/${n.id}/att">تسجيل الحضور</a>` : ""}<a class="btn ${n.d === today() || n.tp?.length ? "soft" : ""}" href="#meet/${s.id}/${n.id}/tp">${n.tp?.length ? "المحاور" : "كتابة المحاور"}</a></div></section>` : ""}
     ${al.length ? `<section class="card"><h2>يحتاجون متابعة</h2>${al.map(([x, a]) => `<a class="lr" href="#stu/${s.id}/${x.num}"><div class="gr"><b>${esc(x.name)}</b><small>${a.map(y => y[1]).join("، ")}</small></div>${ICONS.chev}</a>`).join("")}</section>` : ""}`;
   }))).join("");
+  return top.join("") + H;
 }

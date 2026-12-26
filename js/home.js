@@ -8,6 +8,7 @@ import { empty, tag } from "./ui.js";
 import { heroTop, studentHome } from "./student.js";
 import { loadSec, mySections, supCards, undone } from "./sec.js";
 import { staffHomeComps } from "./comps.js";
+import { bindRun, shootHome } from "./run.js";
 const line = (h, ic, t, d, x = "") => `<a class="lr" href="#${h}"><span class="ic">${ICONS[ic]}</span><div class="gr"><b>${t}</b><small>${d}</small></div>${x}${ICONS.chev}</a>`;
 const newApps = () => list("apps", where("st", "==", "new"));
 const lateFees = async () => (S.term ? (await list("fees", where("term", "==", S.term.id))).map(f => ({ ...f, i: feeInfo(f) })).filter(f => f.i.late > 0).sort((a, b) => b.i.late - a.i.late) : []);
@@ -38,13 +39,14 @@ async function finHome() {
 }
 async function mediaHome() {
   const L = (await list("ann")).sort((a, b) => (b.d + b.id).localeCompare(a.d + a.id)).slice(0, 3);
-  return `<section class="card"><h2>آخر إعلانات النادي</h2>${L.length ? L.map(a => `<a class="lr" href="#ann"><div class="gr"><b>${esc(a.t)}</b><small><bdi>${dm(a.d)}</bdi></small></div>${ICONS.chev}</a>`).join("") : '<p class="mut mt">لا توجد إعلانات بعد.</p>'}<a class="btn mt" href="#ann/new">إعلان جديد</a></section>`;
+  return `${await shootHome()}<section class="card"><h2>آخر إعلانات النادي</h2>${L.length ? L.map(a => `<a class="lr" href="#ann"><div class="gr"><b>${esc(a.t)}</b><small><bdi>${dm(a.d)}</bdi></small></div>${ICONS.chev}</a>`).join("") : '<p class="mut mt">لا توجد إعلانات بعد.</p>'}<a class="btn mt" href="#ann/new">إعلان جديد</a></section>`;
 }
 page("home", "الرئيسية", async (r, _, ctx) => {
   if (isStu()) return studentHome(r, ctx);
   const secs = await mySections();
   ctx.head("أهلاً " + S.me.name.split(" ")[0], new Date().getHours() < 12 ? "صباح الخير" : "مساء الخير");
-  const P = await Promise.all([secs.length ? supCards(secs) : "", seeAll() ? leadHome() : secs.length ? staffHomeComps(secs) : "", !seeAll() && has("reg") ? regHome() : "", !seeAll() && has("finance") ? finHome() : "", !mgr() && has("media") ? mediaHome() : ""]);
+  const D = {}, P = await Promise.all([secs.length ? supCards(secs, D) : "", seeAll() ? leadHome() : secs.length ? staffHomeComps(secs) : "", !seeAll() && has("reg") ? regHome() : "", !seeAll() && has("finance") ? finHome() : "", !mgr() && has("media") ? mediaHome() : ""]);
   const own = secs.length && S.term && !seeAll() ? '<a class="btn soft" href="#mine">التزامي كمشرف</a>' : "";
   r.innerHTML = P.join("") + own || `<section class="hero"><img class="fth" src="feather.svg" alt="">${heroTop(S.me.name, "رقمك في نادي لقمان <bdi>" + S.num + "</bdi>")}</section><div class="card">${empty("لم تُسند إليك شعبة بعد.")}</div>`;
+  if (secs.length) bindRun(r, D, ctx.again);
 });

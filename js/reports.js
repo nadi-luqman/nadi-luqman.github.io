@@ -11,6 +11,7 @@ import { REP, inR, perNav, perBind, range } from "./plan.js";
 import { QG, hifzAll, qRows } from "./hifz.js";
 import { terms } from "./lead.js";
 import { staffComps, topOf } from "./comps.js";
+import { runRate } from "./run.js";
 import { bindOut, fmt, outBtns } from "./out.js";
 const row = (h, ic, t, d) => `<a class="lr" href="#${h}"><span class="ic">${ICONS[ic]}</span><div class="gr"><b>${t}</b><small>${d}</small></div>${ICONS.chev}</a>`;
 const avg = L => { const l = L.filter(x => x != null); return l.length ? l.reduce((a, x) => a + x, 0) / l.length : null; }, div = (a, b) => (b ? a / b : null), sum = (L, f) => L.reduce((a, x) => a + (f(x) || 0), 0);
@@ -81,15 +82,15 @@ async function hifz(t, g) {
 async function sups(t, g) {
   const secs = await secsOf(t), O = {}, subs = [], N = await who([...new Set(secs.flatMap(s => s.staff || []))]);
   for (const s of secs) {
-    const M = meetList(await get(`sections/${s.id}/x/meets`), t.hol).filter(m => !m.off && inR(m.d, g) && m.d <= today());
-    for (const n of s.staff || []) { const a = (await get(`staffAtt/${t.id}_${n}`))?.r || {}, o = (O[n] ||= { name: N[n] || n, secs: [], n: 0, p: 0, l: 0, x: 0, a: 0, tp: 0, done: 0 }); o.secs.push(s.name); for (const m of M) { o.n++; const v = a[`${s.id}_${m.id}`]; if (v) o[v]++; if (m.tp?.length) o.tp++; if (m.done) o.done++; } }
+    const M = meetList(await get(`sections/${s.id}/x/meets`), t.hol).filter(m => !m.off && inR(m.d, g) && m.d <= today()), rr = runRate(M.filter(m => m.d < today()), await get(`sections/${s.id}/x/run`).catch(() => null));
+    for (const n of s.staff || []) { const a = (await get(`staffAtt/${t.id}_${n}`))?.r || {}, o = (O[n] ||= { name: N[n] || n, secs: [], n: 0, p: 0, l: 0, x: 0, a: 0, tp: 0, done: 0, rn: 0, rk: 0 }); o.secs.push(s.name); o.rn += rr.n; o.rk += rr.ok; for (const m of M) { o.n++; const v = a[`${s.id}_${m.id}`]; if (v) o[v]++; if (m.tp?.length) o.tp++; if (m.done) o.done++; } }
     for (const [mid, b] of Object.entries(s.subs || {})) if (inR(b.d, g)) subs.push([dmy(b.d), s.name, b.n, b.d]);
   }
   const L = Object.values(O).sort(byName), reg = o => o.p + o.l + o.x + o.a;
   return [
-    { k: [["المشرفون", L.length], ["حضورهم", { p: div(sum(L, o => o.p + o.l), sum(L, reg)) }], ["كتابة المحاور", { p: div(sum(L, o => o.tp), sum(L, o => o.n)) }], ["غياب", sum(L, o => o.a)], ["اعتذار", sum(L, o => o.x)], ["بدلاء", subs.length]] },
-    { v: 1, h: "المشرفون", e: "لم يُعيَّن مشرفون بعد.", t: [["الاسم", "حضور", "غياب", "اعتذار", "محاور"], ...L.map(o => [o.name, { p: div(o.p + o.l, reg(o)) }, o.a, o.x, { p: div(o.tp, o.n) }])] },
-    { x: 1, h: "تفصيل المشرفين", t: [["الاسم", "الشعب", "اللقاءات", "حاضر", "متأخر", "معتذر", "غائب", "كتب المحاور", "سجّل حضور الطلاب"], ...L.map(o => [o.name, o.secs.join("، "), o.n, o.p, o.l, o.x, o.a, o.tp, o.done])] },
+    { k: [["المشرفون", L.length], ["حضورهم", { p: div(sum(L, o => o.p + o.l), sum(L, reg)) }], ["كتابة المحاور", { p: div(sum(L, o => o.tp), sum(L, o => o.n)) }], ["تنفيذ المحاور", { p: div(sum(L, o => o.rk), sum(L, o => o.rn)) }], ["غياب واعتذار", sum(L, o => o.a + o.x)], ["بدلاء", subs.length]] },
+    { v: 1, h: "المشرفون", e: "لم يُعيَّن مشرفون بعد.", t: [["الاسم", "حضور", "غياب", "كتابة", "تنفيذ"], ...L.map(o => [o.name, { p: div(o.p + o.l, reg(o)) }, o.a + o.x, { p: div(o.tp, o.n) }, { p: div(o.rk, o.rn) }])] },
+    { x: 1, h: "تفصيل المشرفين", t: [["الاسم", "الشعب", "اللقاءات", "حاضر", "متأخر", "معتذر", "غائب", "كتب المحاور", "المحاور المنفذة", "من", "سجّل حضور الطلاب"], ...L.map(o => [o.name, o.secs.join("، "), o.n, o.p, o.l, o.x, o.a, o.tp, o.rk, o.rn, o.done])] },
     { h: "المشرفون البدلاء", e: "لا بدلاء في هذه المدة.", t: [["البديل", "الشعبة", "التاريخ"], ...subs.sort((a, b) => a[3].localeCompare(b[3])).map(x => [x[2], x[1], x[0]])] },
   ];
 }
