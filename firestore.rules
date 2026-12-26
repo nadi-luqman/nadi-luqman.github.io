@@ -126,7 +126,7 @@ service cloud.firestore {
         || (hasUser() && resource.data.open == true && (myNum() in resource.data.staff || resource.data.sub.num == myNum()));
       allow create, delete: if mgr();
       // المشرف يغيّر جدول شعبته ورابطها فقط
-      allow update: if mgr() || (staffOf(resource.data) && myNum() in resource.data.sups && only(['days', 'link']));
+      allow update: if mgr() || (staffOf(resource.data) && myNum() in resource.data.sups && only(['days', 'link', 'place', 'map']));
 
       // اللقاءات والمهام: مستند واحد لكل شعبة
       match /x/{d} {
@@ -139,7 +139,8 @@ service cloud.firestore {
         allow list: if seeAll() || sup(s);
         allow create, delete: if mgr() || role('reg');
         allow update: if mgr() || (role('reg') && only(['name', 'grade', 'phone', 'on']))
-          || (sup(s) && only(['r', 'k', 'q', 'last']))
+          // من خرج من الشعبة يبقى سجله للاطلاع، ولا يغيّره مشرفها
+          || (sup(s) && resource.data.get('on', true) != false && only(['r', 'k', 'q', 'last']))
           // الطالب يعلّم مهمته «أتممتها» فقط، ولا يعتمدها ولا يغيّر ما اعتمده المشرف
           || (stu(s) && myNum() == num && only(['k', 'last'])
               && N().k.diff(resource.data.get('k', {})).affectedKeys().hasOnly([N().last])
