@@ -77,7 +77,7 @@ export function qForm(sid, s, X, after, d = today()) {
   let e = 0, g = "a", own = false, saved = 0;
   const { w, close } = sheet("تسميع " + s.name.split(" ")[0], `<div class="fs"><div class="f"><label for="q-s">السورة</label><select id="q-s">${SURAS.map(x => `<option>${x}</option>`).join("")}</select></div><div class="f half"><label for="q-f">من آية</label><input id="q-f" type="text" inputmode="numeric" dir="ltr" maxlength="3"></div><div class="f half"><label for="q-t">إلى آية</label><input id="q-t" type="text" inputmode="numeric" dir="ltr" maxlength="3"></div></div><button class="link" id="q-z"></button>
   <div class="bt er"><b id="q-el">عدد الأخطاء</b><div class="nst"><button type="button" data-e="-1" aria-label="أنقص خطأ">−</button><input id="q-e" type="text" inputmode="numeric" dir="ltr" maxlength="3" value="0" aria-labelledby="q-el"><button type="button" data-e="1" aria-label="زد خطأ">+</button></div></div>
-  <div class="gd" role="group" aria-label="التقدير">${Object.entries(QG).map(([k, l]) => `<button type="button" class="g-${k}" data-g="${k}">${l}</button>`).join("")}</div><p class="mut sm" id="q-h"></p>
+  <div class="qgd" role="group" aria-label="التقدير">${Object.entries(QG).map(([k, l]) => `<button type="button" class="g-${k}" data-g="${k}">${l}</button>`).join("")}</div><p class="mut sm" id="q-h"></p>
   <div class="f"><label for="q-d">التاريخ</label><input id="q-d" type="date" value="${d}" max="${today()}"></div>
   <div class="row"><button class="btn soft" id="q-m">حفظ وتسميع آخر</button><button class="btn" data-ok>حفظ</button></div>`);
   const sel = $("#q-s", w), f = $("#q-f", w), t = $("#q-t", w), num = i => { const v = en(i.value.trim()); return /^\d+$/.test(v) ? +v : NaN; };

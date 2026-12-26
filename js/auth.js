@@ -18,7 +18,7 @@ export function pwFields(r) {
 }
 export const rules = `<ul class="rules">${PW.map(p => `<li>${p[0]}</li>`).join("")}</ul>`;
 export const pwBad = v => (!PW.every(p => p[1](v.pw)) ? "كلمة السر لا تحقق الشروط" : v.pw !== v.pw2 ? "كلمتا السر غير متطابقتين" : "");
-const LS = { g: k => { try { return localStorage.getItem(k); } catch { return null; } }, s: k => { try { localStorage.setItem(k, "1"); } catch {} } };
+const WD = matchMedia("(min-width:1000px)");
 
 // ---------- الشاشات: كل واحدة خطوات، وكل خطوة حقول ----------
 const F = L => `<div class="fs">${L.map(field).join("")}</div>`;
@@ -76,6 +76,8 @@ const DO = {
   },
 };
 
+// على الكمبيوتر يظهر طلب التسجيل كله في صفحة واحدة
+const steps = () => (v === "app" && WD.matches ? [["بيانات الطالب", () => V.app.s.map(([t, f]) => `<fieldset><legend>${t}</legend>${f()}</fieldset>`).join("")]] : V[v].s);
 // ---------- بطاقة الترحيب بعد التفعيل، مرة واحدة ----------
 export const kd = (name, sub, num, sec) => `<div class="kd">${ENG}<img src="mark-cream.svg" alt=""><h3>${esc(name)}</h3><p>${esc(sub)}</p><dl><div><dt>رقمك في نادي لقمان</dt><dd><bdi>${num}</bdi></dd></div>${sec ? `<div><dt>الشعبة</dt><dd>${esc(sec)}</dd></div>` : ""}</dl></div>`;
 async function welcome(num) {
@@ -88,23 +90,24 @@ async function welcome(num) {
 
 // ---------- الهيكل: ستارة عليها الشعار، وتحتها النماذج ----------
 let v = "login", i = 0, val = {}, vw = 0;
-const G = () => $("#auth"), title = (t, s) => { $(".hd h1 span").textContent = t; $(".hd small").textContent = s; };
+const G = () => $("#auth"), title = (t, s) => { for (const h of [".hd", ".dh"]) { $(h + " h1 span").textContent = t; $(h + " small").textContent = s; } };
 const shell = () => {
-  G().innerHTML = `<div class="cur">${ENG}${ENG}<div class="hd"><div><button class="bk" aria-label="رجوع"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><h1><span></span><small></small></h1></div><div class="pr"><i></i><b></b>${PEN}</div></div>${LOGO}</div><div class="gm"><div class="gc"></div><div class="gx"><button class="btn soft" data-v="act">أول مرة تدخل؟ فعّل حسابك</button><p class="sp"><span>طالب جديد؟</span></p><div class="row"><button class="btn soft" data-v="app">تسجيل طالب</button><button class="btn soft" data-v="st">متابعة الطلب</button></div></div></div>`;
-  $(".bk").onclick = () => { keep(); if (i && $(".gc form")) { i--; draw(); } else show(); };
+  G().innerHTML = `<div class="cur">${ENG}${ENG}<div class="hd"><div><button class="bk" aria-label="رجوع"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><h1><span></span><small></small></h1></div><div class="pr"><i></i><b></b>${PEN}</div></div>${LOGO}</div><div class="gm"><div class="dh"><button class="bk" aria-label="رجوع"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><h1><span></span><small></small></h1></div><div class="gc"></div><div class="gx"><button class="btn soft" data-v="act">أول مرة تدخل؟ فعّل حسابك</button><p class="sp"><span>طالب جديد؟</span></p><div class="row"><button class="btn soft" data-v="app">تسجيل طالب</button><button class="btn soft" data-v="st">متابعة الطلب</button></div></div></div>`;
+  $$(".bk", G()).forEach(b => (b.onclick = () => { keep(); if (i && $(".gc form")) { i--; draw(); } else show(); }));
   $(".cur").onclick = () => G().classList.contains("intro") && done();
   $("#logo").onclick = e => { e.stopPropagation(); if (G().classList.contains("intro")) done(); else if (v === "login") play(); };
   G().onclick = e => { const b = e.target.closest("[data-v]"); if (b) b.dataset.v === "forgot" ? forgot() : show(b.dataset.v); };
 };
 const keep = () => { const f = $(".gc form"); if (f) Object.assign(val, vals(f), { pw: "", pw2: "" }); };
 function draw() {
-  const P = V[v], n = P.s.length, last = i === n - 1;
+  const P = V[v], Q = steps(), n = Q.length, last = i === n - 1;
   G().classList.toggle("step", v !== "login");
-  $(".gc").innerHTML = `<form novalidate class="g-${v}">${P.s[i][1]()}<div class="ga">${i ? '<button type="button" class="btn soft pv">السابق</button>' : ""}<button class="btn">${last ? P.ok : "التالي"}</button></div></form>`;
+  $(".gc").innerHTML = `<form novalidate class="g-${v}">${Q[i][1]()}<div class="ga">${i ? '<button type="button" class="btn soft pv">السابق</button>' : ""}<button class="btn">${last ? P.ok : "التالي"}</button></div></form>`;
   if (P.t) {
-    title(P.t, n > 1 ? `الخطوة ${i + 1} من ${n}: ${P.s[i][0]}` : P.s[i][0]);
+    title(P.t, n > 1 ? `الخطوة ${i + 1} من ${n}: ${Q[i][0]}` : Q[i][0]);
     const p = ((i + 1) / n) * 100 + "%", r = $(".pr"); $("b", r).style.width = p; $(".pen", r).style.right = p; r.classList.remove("wr"); void r.offsetWidth; r.classList.add("wr");
   }
+  else title("تسجيل الدخول", "برقمك في نادي لقمان وكلمة السر");
   const f = $("form", $(".gc"));
   for (const e of $$("[name]", f)) if (val[e.name]) e.value = val[e.name];
   dobShow(f);
@@ -116,12 +119,15 @@ function draw() {
     const cur = vals(f), all = { ...val, ...cur };
     busy($(".ga .btn:last-child", f), async () => {
       if (!last) { if (DO[v + i] && !(await DO[v + i](all))) return; val = all; i++; draw(); scrollTo(0, 0); return; }
+      if (v === "app" && n === 1 && !DO.app0(all)) return;
       const { pw, pw2, ...rest } = all;
       await DO[v](v === "app" ? rest : v === "st" ? cur : all);
     });
   };
   fit();
+  if (WD.matches && matchMedia("(hover:hover)").matches) $("input:not([type=date]),select", f)?.focus({ preventScroll: true });
 }
+WD.addEventListener("change", () => { if (!G().hidden && $(".gc form")) { keep(); i = 0; draw(); } });
 function forgot() {
   G().classList.add("step"); v = "forgot";
   title("نسيت كلمة السر؟", "استرجاع الحساب"); $(".pr b").style.width = $(".pen").style.right = "100%";
@@ -129,6 +135,7 @@ function forgot() {
 }
 // الستارة تأخذ ما يتبقى من الشاشة، فلا تحتاج صفحة الدخول إلى تمرير
 function fit() {
+  if (WD.matches) { G().style.removeProperty("--ch"); G().style.removeProperty("--s"); vw = 0; return; }
   if (v !== "login" || G().hidden || !$(".gx") || (vw === innerWidth && /INPUT|SELECT/.test(document.activeElement.tagName) && G().dataset.fit)) return;
   vw = innerWidth; G().dataset.fit = 1;
   const gp = parseFloat(getComputedStyle(G()).getPropertyValue("--gp")), x = $(".gx"), h = $(".gc").offsetHeight + x.offsetHeight + parseFloat(getComputedStyle(x).marginTop) + gp * 2 + 1, ch = Math.max(118, Math.min(360, innerHeight - h));
@@ -136,13 +143,27 @@ function fit() {
 }
 addEventListener("resize", () => fit());
 export function show(k = "login") {
-  const first = G().hidden || !$(".cur");
+  const first = G().hidden || !$(".cur") || G().classList.contains("op");
   if (first) { G().hidden = false; $("#app").hidden = true; G().className = ""; shell(); }
   if (k !== v || first) val = {};
   v = k; i = 0; draw(); scrollTo(0, 0);
   if (k === "app") get("settings/reg").then(s => { if (s?.open === false && v === "app") { title("التسجيل مغلق", "تسجيل طالب جديد"); $(".gc").innerHTML = '<div class="gd"><h2>التسجيل مغلق الآن</h2><p>لا يستقبل النادي طلبات جديدة حالياً. من سجّل سابقاً يتابع طلبه من «متابعة الطلب».</p><button class="btn" data-v="login">العودة إلى الدخول</button></div>'; } }).catch(() => {});
-  if (first) { document.fonts?.ready.then(fit); if (LS.g("lq_seen")) quick(); else { LS.s("lq_seen"); play(); } }
+  if (first) { document.fonts?.ready.then(fit); if (window.__op) quick(); else { window.__op = true; play(); } }
 }
+
+// ---------- لمن سجّل دخوله من قبل: اللقطة نفسها عند كل فتح، والبيانات تُحمَّل خلفها ----------
+let fin = null;
+export function opening() {
+  if (window.__op || calm() || document.hidden) { window.__op = true; return null; }
+  window.__op = true; G().hidden = false; shell(); G().className = "op";
+  return new Promise(r => { fin = r; play(); setTimeout(() => fin && done(), 6500); });
+}
+export function lift() {
+  const g = G(), end = () => { g.hidden = true; g.innerHTML = ""; g.className = ""; };
+  if (!g.classList.contains("op")) return end();
+  g.classList.add("up"); return new Promise(r => setTimeout(() => { end(); r(); }, 620));
+}
+addEventListener("keydown", e => { if (["Escape", "Enter", " "].includes(e.key) && !G().hidden && G().classList.contains("intro") && (fin || !e.target.closest?.("form"))) { e.preventDefault(); done(); } });
 
 // ---------- الافتتاحية: الريشة تكتب «لقمان» ثم ترتفع الستارة ----------
 const calm = () => window.__notour || matchMedia("(prefers-reduced-motion:reduce)").matches;
@@ -153,9 +174,10 @@ const segs = () => ["l", "q", "m", "a", "n"].map(k => { const p = $("#w-" + k); 
 const ink = (s, l) => { s.p.style.strokeDasharray = s.L + 1; s.p.style.strokeDashoffset = s.L + 1 - l; s.p.style.visibility = l > 0 ? "" : "hidden"; };
 function done() {
   cancelAnimationFrame(raf);
-  const q = $("#quill"), l = $("#logo");
+  const q = $("#quill"), l = $("#logo"), op = G().classList.contains("op");
+  if (fin) { fin(); fin = null; }
   if (!q) return;
-  segs().forEach(s => ink(s, s.L + 1)); q.removeAttribute("transform"); q.style.opacity = ""; l.classList.remove("wr1", "dot", "nam"); G().classList.remove("intro");
+  segs().forEach(s => ink(s, s.L + 1)); q.removeAttribute("transform"); q.style.opacity = ""; l.classList.remove("wr1", "dot", "nam"); if (!op) G().classList.remove("intro");
 }
 function quick() {
   if (calm()) return;

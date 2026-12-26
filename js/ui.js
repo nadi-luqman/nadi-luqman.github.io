@@ -16,11 +16,17 @@ export function sheet(title, html, onReady) {
   w.className = "mdl";
   w.innerHTML = `<div class="box" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="bh"><h3>${esc(title)}</h3><button class="ib" data-x aria-label="إغلاق">${ICONS.x}</button></div><div class="bb">${html}</div></div>`;
   const close = () => { w.remove(); document.removeEventListener("keydown", k); };
-  const k = e => e.key === "Escape" && close();
+  // Esc يغلق أعلى نافذة، وEnter من خانة كتابة يضغط زر الحفظ
+  const k = e => {
+    if ([...document.querySelectorAll(".mdl")].at(-1) !== w) return;
+    if (e.key === "Escape") close();
+    else if (e.key === "Enter" && !e.isComposing && e.target.matches?.("input:not([type=checkbox]):not([type=file]):not([type=search])") && w.contains(e.target)) { const b = w.querySelector("[data-ok]") || w.querySelector("#sv"); if (b) { e.preventDefault(); b.click(); } }
+  };
   document.addEventListener("keydown", k);
   w.addEventListener("click", e => (e.target === w || e.target.closest("[data-x]")) && close());
   document.body.append(w);
   onReady?.(w, close);
+  if (matchMedia("(min-width:1000px) and (hover:hover)").matches) (w.querySelector(".bb input:not([type=date]):not([type=file]):not([type=hidden]),.bb select,.bb textarea") || w.querySelector("[data-ok]"))?.focus({ preventScroll: true });
   return { w, close };
 }
 export const ask = (text, ok = "تأكيد", bad = true) => new Promise(r => {

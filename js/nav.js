@@ -103,6 +103,7 @@ export async function drawSide(force) {
   if (A.some(x => x.dataset.h === `${h}/${S.term?.id}`)) h += "/" + S.term.id;
   for (let k = 0; k < 4 && !on; k++) { on = A.filter(a => h === a.dataset.h || h.startsWith(a.dataset.h + "/")).sort((x, y) => y.dataset.h.length - x.dataset.h.length)[0]; if (!on) h = upOf("#" + h); }
   A.forEach(a => (a === on ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+  on?.scrollIntoView({ block: "nearest" });
   dot();
 }
 WIDE.addEventListener("change", () => S.user && render(true));
@@ -119,6 +120,16 @@ async function sideList(k, a, el) {
 // التنقل داخل القائمة الجانبية للتفاصيل لا يضيف إلى السجل، فيعود زر الرجوع إلى الجدول
 document.addEventListener("click", e => { const a = e.target.closest?.(".pl-list a[href^='#']"); if (!a || e.ctrlKey || e.metaKey) return; e.preventDefault(); if (a.getAttribute("href") !== location.hash) { swap(a.getAttribute("href")); render(); } });
 const markSel = () => { const h = location.hash; $$("#main > .pl-list [href]").forEach(a => a.classList.toggle("sel", a.getAttribute("href") === h)); };
+// على الكمبيوتر: أزرار الصفحة في شريط واحد فوق المحتوى، والبطاقة الوحيدة في قسمها تأخذ العرض كله
+function tidy(box) {
+  if (!wide()) return;
+  const K = [...box.children], B = K.filter(e => (e.matches(".btn:not(.svb):not(.redt):not(.red)") || (e.matches(".row") && e.querySelector(".btn") && !e.querySelector(".red,.redt"))) && !e.hidden), at = K.find(e => e.matches("section,.card:not(.fch)") && !e.matches(".hero,.kd")), o = K.find(e => e.matches(".obs"));
+  if (o && at) at.before(o);
+  if (B.length && at) { const d = document.createElement("div"); d.className = "pbar"; at.before(d); B.sort((a, b) => a.matches(".soft") - b.matches(".soft")).forEach(b => (b.matches(".row") ? d.append(...b.children) : d.append(b))); }
+  let g = []; const end = () => { if (g.length === 1) g[0].classList.add("cs"); g = []; };
+  for (const e of box.children) getComputedStyle(e).columnSpan === "all" ? end() : e.offsetHeight && g.push(e);
+  end();
+}
 let tok = 0;
 export async function render(quiet, isBack) {
   mark();
@@ -153,13 +164,13 @@ export async function render(quiet, isBack) {
       m.className = "split";
       if (same && !LS) $(".pl-det", m).replaceWith(d); else m.replaceChildren(LS, d);
       if (same) $(".pl-list", m).scrollTop = ly;
-      markSel();
+      markSel(); tidy(d);
       if (!same) $(".pl-list .sel", m)?.scrollIntoView({ block: "nearest" });
       if (!quiet) d.classList.add("in");
       scrollTo(0, quiet ? y : 0); LASTY = scrollY; LAST = location.hash.slice(1);
       return;
     }
-    m.className = ""; m.replaceChildren(box);
+    m.className = ""; m.replaceChildren(box); tidy(box); if (k === "sec" && $("#b", box)) tidy($("#b", box));
     scrollTo(0, quiet ? y : isBack ? SCR[N] || 0 : 0); LASTY = scrollY;
     if (!quiet) { m.style.setProperty("--dx", slide(location.hash.slice(1) || "home", isBack)); m.classList.remove("in"); void m.offsetWidth; m.classList.add("in"); }
   } catch (e) {

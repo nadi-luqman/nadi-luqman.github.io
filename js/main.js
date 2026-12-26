@@ -2,7 +2,7 @@
 import { EmailAuthProvider, onAuthStateChanged, reauthenticateWithCredential, signOut, updatePassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { add, count, auth, clearCache, get, list, upd, where, del } from "./fb.js";
 import { ICONS } from "./icons.js";
-import { dot, go, leave, modeSeg, page, onHash, render, setMode, swap } from "./nav.js";
+import { dot, go, leave, modeSeg, page, onHash, render, setMode, swap, wide } from "./nav.js";
 import { fonts, im, sendCanvas, shrink } from "./image.js";
 import "./club.js";
 import "./plan.js";
@@ -11,7 +11,7 @@ import { compsDot, syncAll } from "./comps.js";
 import { DEFAULTS, ROLES, S, canLead, has, isStu, mgr, seeAll } from "./state.js";
 import { $, $$, addDays, byName, dm, esc, today } from "./util.js";
 import { ask, busy, empty, fileIn, form, sheet, tag, toast } from "./ui.js";
-import { kd, pwBad, pwFields, rules, show } from "./auth.js";
+import { kd, pwBad, pwFields, rules, show, lift, opening } from "./auth.js";
 import "./home.js";
 import "./grid.js";
 import "./reports.js";
@@ -68,11 +68,35 @@ function install() {
   if (window.__inst) return window.__inst.prompt();
   sheet("تثبيت التطبيق", /iPhone|iPad/.test(navigator.userAgent) ? "<ol><li>افتح الموقع من Safari.</li><li>اضغط زر المشاركة.</li><li>اختر «إضافة إلى الشاشة الرئيسية».</li></ol>" : "<ol><li>افتح قائمة المتصفح (النقاط الثلاث).</li><li>اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».</li></ol>");
 }
+// الجولة: خطواتها حسب الدور، وعلى الكمبيوتر تشير إلى أقسام القائمة الجانبية
+const tourKey = () => (wide() ? "lq_tourw_" : "lq_tour_") + S.num;
+const tourSteps = () => {
+  const t = k => `[data-t="${k}"]`, s = k => `#side [data-h^="${k}"]`, first = ["", "أهلاً بك في نادي لقمان", "جولة قصيرة على أهم الأماكن."], av = ["#av", "حسابك", "بطاقتك، والوضع الداكن، وكلمة السر، وتسجيل الخروج."], stuHome = "اللقاء القادم وبرنامجه، ومهام الأسبوع، وملاحظاتكم للمشرف أو الإدارة.", staffHome = mgr() ? "ما يحتاج إلى عملك الآن: طلبات، ولقاءات بلا حضور، وملاحظات الأهل." : has("finance") ? "رصيد الصندوق والمتأخرون وآخر الحركات." : "شعبتك ولقاؤها القادم، وما ينتظر منك تسجيلاً.";
+  const L = wide() ? (isStu()
+    ? [[s("home"), "الرئيسية", stuHome], [s("rec"), "سجلي", "الحضور والحفظ والأقساط والمهام وملاحظات المشرف."], [s("comps"), "المسابقات", "عبّئ كل يوم قبل الإغلاق، وتابع ترتيبك."], [s("acts"), "الأنشطة", "الرحلات والفعاليات، والتسجيل فيها."], [s("msg"), "ملاحظاتي للنادي", "اكتب للمشرف أو للإدارة، وتابع الرد هنا."]]
+    : [[s("home"), "الرئيسية", staffHome], [s("term/"), "الفصل والشعب", "الشعب ومشرفوها، والرسوم، وكل إعدادات الفصل."], [s("supatt"), "حضور المشرفين", "جدول واحد لكل المشرفين واللقاءات، والمشرف البديل."], ...(mgr() ? [] : [["#side [data-h^='sec/'][data-h$='meets']", "اللقاءات والحضور", "حضور الطلاب والتسميع والمحاور، من صفحة اللقاء نفسها."], ["#side [data-h^='sec/'][data-h$='st']", "الطلاب", "سجل كل طالب وملاحظاته والتواصل مع أهله."]]), [s(mgr() ? "qall" : "quran"), "متابعة الحفظ", "ما أنجزه كل طالب من المطلوب للفصل."], [s("apps"), "طلبات التسجيل", "راجع الطلب، ثم اقبله أو ضعه على الاحتياط."], [s("people"), "الأعضاء", "ملف كل عضو وحالة حسابه، وزر الفلتر."], [s("fees"), "الأقساط", "المدفوع والمتأخر وتسجيل الدفعات."], [s("reports"), "التقارير", "لأسبوع أو شهر أو للفصل، صورة أو PDF أو Excel."]])
+    : [[t("home"), "الرئيسية", isStu() ? stuHome : staffHome], [t("rec"), "سجلي", "الحضور والحفظ والأقساط والمهام وملاحظات المشرف."], [t("comps"), "المسابقات", "عبّئ كل يوم قبل الإغلاق، وتابع ترتيبك."], [t("acts"), "الأنشطة", "الرحلات والفعاليات، والتسجيل فيها."], [t("ann"), "الإعلانات", "كل جديد في النادي وفي الشعبة."], [t("lead"), "الإدارة", mgr() ? "الفصل وشعبه، والأعضاء والمالية والتقارير." : has("finance") ? "الأقساط والصندوق وتقرير المالية." : "شعبتك: الحضور والطلاب والمهام والحفظ والتقارير."]];
+  return [first, ...L, av].filter(x => !x[0] || $(x[0])?.offsetWidth);
+};
 function tour() {
-  location.hash = "home";
-  const T = [["", "أهلاً بك في نادي لقمان", "جولة قصيرة على أهم الأماكن."], ['[data-t="home"]', "الرئيسية", isStu() ? "اللقاء القادم وبرنامجه، ومهام الأسبوع، وملاحظاتكم للمشرف أو الإدارة." : "شعبتك ولقاؤها القادم، وما ينتظر منك تسجيلاً."], ['[data-t="rec"]', "سجلي", "الحضور والأقساط والمهام وملاحظات المشرف."], ["#side", "القائمة", "كل الأقسام التي تخصك، بضغطة واحدة."], ['[data-t="lead"]', "الإدارة", "الفصل وشعبه وإعداداته، والأعضاء والمالية، حسب صلاحيتك."], ['[data-t="ann"]', "الإعلانات", "كل جديد في النادي وفي الشعبة."], ['[data-t="comps"]', "المسابقات", "عبّئ كل يوم قبل الإغلاق، وتابع ترتيبك."], ['[data-t="acts"]', "الأنشطة", "الرحلات والفعاليات، والتسجيل فيها."], ["#av", "حسابك", "بطاقتك، والوضع الداكن، وكلمة السر، وتسجيل الخروج."]].filter(t => !t[0] || $(t[0])?.offsetWidth);
-  const w = document.createElement("div"); w.className = "tour"; let i = 0; document.body.append(w); LS.s("lq_tour_" + S.num, "1");
-  const d = () => { const [q, t, b] = T[i], e = q && $(q)?.getBoundingClientRect(); w.innerHTML = `<div class="ho" style="${e ? `left:${e.left - 4}px;top:${e.top - 4}px;width:${e.width + 8}px;height:${e.height + 8}px` : "left:50%;top:40%;width:0;height:0"}"></div><div class="tb" role="dialog" aria-label="${t}" style="${e && e.top < innerHeight / 2 ? `top:${e.bottom + 20}px` : `bottom:${e ? innerHeight - e.top + 20 : innerHeight / 2 - 80}px`}"><h3>${t}</h3><p>${b}</p><div class="row"><button class="btn soft" data-q>إنهاء</button>${i < T.length - 1 ? '<button class="btn" data-n>التالي</button>' : ""}</div></div>`; $("[data-q]", w).onclick = () => w.remove(); if ($("[data-n]", w)) $("[data-n]", w).onclick = () => (i++, d()); };
+  if ($(".tour")) return;
+  if (location.hash.slice(1) !== "home") location.hash = "home";
+  const T = tourSteps(), w = document.createElement("div"); let i = 0; w.className = "tour"; document.body.append(w); LS.s(tourKey(), "1");
+  w.innerHTML = '<div class="ho"></div><div class="tb" role="dialog" aria-modal="true"></div>';
+  const end = () => { w.remove(); removeEventListener("resize", d); removeEventListener("keydown", key, true); }, to = n => { if (n < 0) return; if (n >= T.length) return end(); i = n; d(); };
+  const key = e => { const k = { ArrowLeft: 1, ArrowRight: -1 }[e.key]; if (e.key === "Escape") { e.stopPropagation(); end(); } else if (k) { e.preventDefault(); to(Math.min(T.length - 1, i + k)); } };
+  // الشرح لا يخرج من الشاشة: تحت العنصر أو فوقه، وبجانبه إن كان في القائمة الجانبية
+  const d = () => {
+    const [q, t, b] = T[i], el = q ? $(q) : null, box = $(".tb", w), ho = $(".ho", w), last = i === T.length - 1; el?.scrollIntoView({ block: "nearest" });
+    const e = el?.getBoundingClientRect(), W = innerWidth, H = innerHeight, cl = (x, a, z) => Math.max(a, Math.min(x, z));
+    ho.style.cssText = e ? `left:${e.left - 4}px;top:${e.top - 4}px;width:${e.width + 8}px;height:${e.height + 8}px` : `left:${W / 2}px;top:${H * 0.4}px;width:0;height:0`;
+    box.setAttribute("aria-label", t);
+    box.innerHTML = `<div class="bt"><h3>${t}</h3><span class="mut sm">${i + 1} من ${T.length}</span></div><p>${b}</p><div class="row">${i ? '<button class="btn soft" data-p>السابق</button>' : '<button class="btn soft" data-q>تخطي</button>'}<button class="btn" data-n>${last ? "إنهاء" : "التالي"}</button></div>${i && !last ? '<button class="link" data-q>إنهاء الجولة</button>' : ""}`;
+    const bw = box.offsetWidth, bh = box.offsetHeight, side = el?.closest("#side"), x = !e ? (W - bw) / 2 : side ? e.left - bw - 22 : wide() ? cl(e.left + e.width / 2 - bw / 2, 20, W - bw - 20) : (W - bw) / 2, y = !e ? (H - bh) / 2 : side ? e.top + e.height / 2 - 44 : e.top < H / 2 ? e.bottom + 20 : e.top - bh - 20;
+    box.style.cssText = `left:${cl(x, 12, W - bw - 12)}px;top:${cl(y, 12, H - bh - 12)}px`;
+    if ($("[data-q]", box)) $("[data-q]", box).onclick = end; if ($("[data-p]", box)) $("[data-p]", box).onclick = () => to(i - 1); $("[data-n]", box).onclick = () => to(i + 1); $("[data-n]", box).focus({ preventScroll: true });
+  };
+  addEventListener("resize", d); addEventListener("keydown", key, true);
   setTimeout(d, 60);
 }
 
@@ -80,6 +104,8 @@ function tour() {
 async function enter(u) {
   if (window.__act) return;
   if (!u) { S.user = null; $("#boot")?.remove(); return show(); }
+  const op = opening();
+  if (op) $("#boot")?.remove();
   try {
     clearCache();
     const a = await get("users/" + u.uid);
@@ -87,13 +113,14 @@ async function enter(u) {
     S.user = u; S.num = a.num;
     const [me, set, T] = await Promise.all([get("people/" + a.num), get("settings/main"), list("terms")]);
     S.me = me; S.term = T.find(t => t.st === "open") || null; S.set = { ...DEFAULTS, ...set, alerts: { ...DEFAULTS.alerts, ...S.term?.alerts } };
-    $("#boot")?.remove(); $("#auth").hidden = true; $("#auth").innerHTML = ""; $("#app").hidden = false;
+    $("#boot")?.remove(); if (!op) lift(); $("#app").hidden = false;
     await render();
     syncAll().catch(() => {});
     if (isStu()) compsDot();
     anns().then(l => { if (l[0] && LS.g("lq_ann") !== l[0].d + l[0].id && !location.hash.startsWith("#ann")) { S.dots.ann = true; dot(); } }).catch(() => {});
-    if (!LS.g("lq_tour_" + S.num) && !window.__notour) setTimeout(tour, 500);
-  } catch (e) { console.error(e); $("#boot")?.remove(); $("#app").hidden = false; $("#main").innerHTML = '<div class="card empty"><p>تعذّر الاتصال. تأكد من الإنترنت.</p><button class="btn mt" onclick="location.reload()">إعادة المحاولة</button></div>'; }
+    if (op) { await op; await lift(); }
+    if (!LS.g(tourKey()) && !window.__notour) setTimeout(tour, 500);
+  } catch (e) { console.error(e); $("#boot")?.remove(); lift(); $("#app").hidden = false; $("#main").innerHTML = '<div class="card empty"><p>تعذّر الاتصال. تأكد من الإنترنت.</p><button class="btn mt" onclick="location.reload()">إعادة المحاولة</button></div>'; }
 }
 window.__enter = enter;
 // الأجهزة الضعيفة: بطاقات سادة بالألوان نفسها بدل الزجاج
