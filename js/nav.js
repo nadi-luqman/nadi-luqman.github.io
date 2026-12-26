@@ -100,6 +100,7 @@ export async function drawSide(force) {
   }
   let h = location.hash.slice(1) || "home", on = null;
   const A = $$("[data-h]", n);
+  if (A.some(x => x.dataset.h === `${h}/${S.term?.id}`)) h += "/" + S.term.id;
   for (let k = 0; k < 4 && !on; k++) { on = A.filter(a => h === a.dataset.h || h.startsWith(a.dataset.h + "/")).sort((x, y) => y.dataset.h.length - x.dataset.h.length)[0]; if (!on) h = upOf("#" + h); }
   A.forEach(a => (a === on ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   dot();
