@@ -1,5 +1,5 @@
 // يفتح التطبيق بلا إنترنت، ويبقي الملفات من نسخة واحدة. رقم النسخة تضعه أداة البناء
-const BUILD = "20261225141318", CACHE = "luqman-" + BUILD;
+const BUILD = "20261226092632", CACHE = "luqman-" + BUILD;
 const FILES = ["./", "app/app.js?v=" + BUILD, "app/app.css?v=" + BUILD, "logo.svg", "mark.svg", "mark-cream.svg", "bg-light.svg?v=" + BUILD, "bg-dark.svg?v=" + BUILD, "feather.svg?v=" + BUILD, "app-180.png", "app-192.png", "manifest.webmanifest"];
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(u => new Request(u, { cache: "reload" }))))); });
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())));
