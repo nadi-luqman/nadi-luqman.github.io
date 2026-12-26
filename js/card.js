@@ -39,12 +39,15 @@ export async function cardImage(d) {
   x.fillStyle = "#fff4ee"; x.fillRect(0, S1(T), W, S1(foot)); x.fillStyle = "#1f4d40"; x.textAlign = "right"; F(400, 14); x.globalAlpha = 0.85; x.fillText("رقمك في نادي لقمان", S1(282), S1(T + 35)); x.globalAlpha = 1;
   x.save(); x.direction = "ltr"; x.textAlign = "left"; F(700, 29); if ("letterSpacing" in x) x.letterSpacing = "10px"; x.fillText(d.num, S1(18), S1(T + 40)); x.restore(); x.globalAlpha = 0.2; x.fillRect(S1(18), S1(T + 53), S1(264), 3); x.globalAlpha = 1;
   x.direction = "rtl"; x.textAlign = "right"; for (const o of cells) { const Y = T + 62 + o.y; x.globalAlpha = 0.85; F(400, 12.5); x.fillText(o.a, S1(o.X), S1(Y + 14)); x.globalAlpha = 1; F(700, 15); o.L.forEach((t, i) => x.fillText(t, S1(o.X), S1(Y + 34 + i * 21))); }
-  // البطاقة بزواياها المدوّرة وسط خلفية فاتحة، فتظهر بطاقة في معرض الصور والواتساب
+  // للحفظ: البطاقة وحدها، وزواياها وفتحة التعليق شفافة. وللمشاركة: على خلفية فاتحة، لأن بعض تطبيقات المراسلة يلوّن الشفاف
+  const cut = document.createElement("canvas"), v = cut.getContext("2d"); cut.width = W; cut.height = c.height;
+  v.beginPath(); v.roundRect(0, 0, W, c.height, S1(26)); v.clip(); v.drawImage(c, 0, 0); v.globalCompositeOperation = "destination-out"; v.beginPath(); v.roundRect(S1(121), S1(15), S1(58), S1(11), S1(5.5)); v.fill();
   const w = 700, hh = Math.round((c.height * w) / W), o = document.createElement("canvas"), z = o.getContext("2d"), X = (W - w) / 2, Y = 141, path = () => { z.beginPath(); z.roundRect(X, Y, w, hh, 62); };
   o.width = W; o.height = hh + Y * 2; z.fillStyle = "#e3edea"; z.fillRect(0, 0, W, o.height);
   z.save(); z.shadowColor = "#0f2a2266"; z.shadowBlur = 60; z.shadowOffsetY = 22; z.fillStyle = "#3a7462"; path(); z.fill(); z.restore();
   z.save(); path(); z.clip(); z.imageSmoothingQuality = "high"; z.drawImage(c, X, Y, w, hh); z.restore();
-  return new File([Uint8Array.from(atob(o.toDataURL("image/png").split(",")[1]), z => z.charCodeAt(0))], `luqman-${d.num}.png`, { type: "image/png" });
+  const file = q => new File([Uint8Array.from(atob(q.toDataURL("image/png").split(",")[1]), z => z.charCodeAt(0))], `luqman-${d.num}.png`, { type: "image/png" });
+  return { save: file(cut), share: file(o) };
 }
 
 // ---------- العرض ----------
@@ -56,10 +59,10 @@ export async function openCard() {
   document.addEventListener("keydown", k); document.body.append(w); $(".cdx", w).focus({ preventScroll: true });
   // الصورة تُجهَّز فور الفتح: بعض الهواتف يرفض المشاركة إن تأخرت عن الضغطة
   const P = cardImage(d), phone = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1), sh = f => navigator.share({ files: [f] }).catch(() => {});
-  let F = null; P.then(f => { F = f; $("#cdsh", w).hidden = !navigator.canShare?.({ files: [f] }); }).catch(() => {});
+  let F = null; P.then(f => { F = f; $("#cdsh", w).hidden = !navigator.canShare?.({ files: [f.share] }); }).catch(() => {});
   const save = f => { if (phone && navigator.canShare?.({ files: [f] })) return sh(f); const a = document.createElement("a"), u = URL.createObjectURL(f); a.href = u; a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 6e4); toast("حُفظت البطاقة"); };
   w.addEventListener("click", async e => {
-    if (e.target.closest("#cdsv")) { try { save(F || (await P)); } catch (x) { oops(x); } } else if (e.target.closest("#cdsh")) sh(F); else if (e.target.closest("[data-x]") || !e.target.closest(".mc,.btn")) close();
+    if (e.target.closest("#cdsv")) { try { save((F || (await P)).save); } catch (x) { oops(x); } } else if (e.target.closest("#cdsh")) sh(F.share); else if (e.target.closest("[data-x]") || !e.target.closest(".mc,.btn")) close();
   });
 }
 document.addEventListener("click", e => { const b = e.target.closest("[data-card]"); if (b && S.me) { e.preventDefault(); openCard().catch(oops); } });
