@@ -3,7 +3,7 @@ import { audit, batch, del, get, increment, list, newRef, serverTimestamp, set, 
 import { ICONS } from "./icons.js";
 import { go, page, render, swap } from "./nav.js";
 import { S, canLead, has, isStu, mgr, seeAll } from "./state.js";
-import { $, $$, D, addDays, byName, cnt, dayN, dm, dmy, esc, meetList, money, span, stats, today, waLink } from "./util.js";
+import { $, $$, D, addDays, byName, cnt, dayN, dm, dmy, esc, hisTask, joined, meetList, money, span, stats, today, waLink } from "./util.js";
 import { ask, busy, check, empty, field, fileIn, form, seg, sheet, tag, toast } from "./ui.js";
 import { dayBox, taskList } from "./student.js";
 import { can, loadSec, mySections, roster } from "./sec.js";
@@ -103,9 +103,9 @@ export const rankList = L => `<ul class="ls">${L.map(x => `<li><span class="rk r
 // ---------- لوحة الشرف ----------
 const CR = { all: "الحضور والمهام معاً", att: "الحضور", tasks: "المهام" }, PER = { t: "الفصل كله", m: "هذا الشهر" };
 export function honorOf(L, R, T, { crit, per }) {
-  const from = per === "m" ? today().slice(0, 8) + "01" : "0", M = L.meets.filter(m => m.d >= from && m.d <= today()), K = T.filter(k => k.due >= from && k.due <= today());
+  const from = per === "m" ? today().slice(0, 8) + "01" : "0", K = T.filter(k => k.due >= from && k.due <= today());
   const s = R.map(x => {
-    const o = stats(x, M), mine = K.filter(k => !k.to?.length || k.to.includes(x.num)), full = M.filter(m => x.r?.[m.id] === "p").length;
+    const [y, A] = joined(x, L.meets), M2 = A.filter(m => m.d >= from && m.d <= today()), o = stats(y, M2), mine = K.filter(k => hisTask(k, x)), full = M2.filter(m => y.r?.[m.id] === "p").length;
     // التأخر والمغادرة المبكرة تُحسب ثلاثة أرباع لقاء، والغياب بعذر لا يؤثر
     const a = o.base ? (full + (o.came - full) * 0.75) / o.base : null, t = mine.length ? mine.filter(k => x.k?.[k.id] === "ok").length / mine.length : null;
     const v = crit === "att" ? a : crit === "tasks" ? t : a == null ? t : t == null ? a : (a + t) / 2;

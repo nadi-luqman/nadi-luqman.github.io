@@ -14,6 +14,7 @@ import { ask, busy, empty, fileIn, form, sheet, tag, toast } from "./ui.js";
 import { kd, pwBad, pwFields, rules, show } from "./auth.js";
 import "./home.js";
 import "./grid.js";
+import "./reports.js";
 import { mySections } from "./sec.js";
 import { supCard } from "./lead.js";
 import "./money.js";

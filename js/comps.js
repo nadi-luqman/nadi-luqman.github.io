@@ -61,6 +61,7 @@ const dayDocs = (c, k, dn) => (dn == null ? list(P(c, k)) : list(P(c, k), where(
 async function dayAll(c, dn) { const [f, r] = await Promise.all([dayDocs(c, "fills", dn), dayDocs(c, "rates", dn)]); return { fills: Object.fromEntries(f.map(x => [x.num, { ...x, a: parseA(x.a) }])), rates: Object.fromEntries(r.map(x => [x.num, parseA(x.r)])) }; }
 const allPts = async c => Object.fromEntries((await list(P(c, "pts"))).map(x => [x.dn, x.p || {}]));
 // يحسب نقاط الأيام المغلقة وينشر آخر ترتيب. recalc: أيام يُعاد حسابها، أو "all"
+export async function topOf(c, n = 3) { const [{ people }, pts] = await Promise.all([peopleIn(c), allPts(c)]); return standings(people, pts, c.fd, Math.min(c.td, lastClosed(c))).ind.filter(x => x.v > 0 && x.p <= n); }
 const RUN = {};
 export const sync = (c, o = {}) => (RUN[c.id] = (RUN[c.id] || Promise.resolve()).catch(() => {}).then(() => doSync(c, o)));
 async function doSync(c, { recalc = [], force = false } = {}) {

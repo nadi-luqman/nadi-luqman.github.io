@@ -51,7 +51,7 @@ page("fee", "أقساط الطالب", async (r, [id], ctx) => {
   }
   if ($("#wd", r)) {
     const secs = await list("sections", where("term", "==", f.term)); let hit = null;
-    for (const s of secs) if (await get(`sections/${s.id}/st/${f.num}`).catch(() => null)) hit = s;
+    for (const s of secs) { const x = await get(`sections/${s.id}/st/${f.num}`).catch(() => null); if (x && (!hit || !x.out?.to)) hit = s; }
     if (hit) { const M = meetList(await get(`sections/${hit.id}/x/meets`), t.hol), z = fairDue(f.net, M, p.left || today()); $("#wd", r).innerHTML = `<section class="card"><h2>حساب الانسحاب</h2><p>مرّ ${z.k} من ${z.n} لقاء حتى <bdi>${dmy(p.left || today())}</bdi>، فالمستحق <b>${money(z.due)}</b>.</p><p>${f.paid > z.due ? `دفع ${money(f.paid)}، فله <b>${money(f.paid - z.due)}</b>.` : f.paid < z.due ? `دفع ${money(f.paid)}، فعليه <b>${money(z.due - f.paid)}</b>.` : "الحساب متساوٍ."}</p>${fin() && f.net !== z.due ? '<button class="btn soft mt" id="ap">اعتماد هذا المستحق</button>' : ""}<p class="mut sm mt">هذا اقتراح، والقرار لمدير النادي. الإرجاع يُسجَّل صادراً في الصندوق.</p></section>`; if ($("#ap", r)) $("#ap", r).onclick = e => busy(e.currentTarget, async () => { await upd(path, { net: z.due, plan: [], dnote: "تسوية انسحاب", disc: { k: "amt", v: +(f.base - z.due).toFixed(2) } }); audit(`تسوية انسحاب ${f.name}: ${money(z.due)}`); toast("اعتُمد المستحق"); ctx.again(); }); }
   }
 });

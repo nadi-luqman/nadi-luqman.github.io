@@ -76,6 +76,17 @@ export function stats(st, meets) {
   o.pct = o.base ? o.came / o.base : null;
   return o;
 }
+// من انتقل بين الشعب: سجله السابق محفوظ داخل سجله الحالي، ويُحسبان معاً. المهمة التي سبقت دخوله الشعبة لا تُحسب عليه
+export function joined(st, meets) {
+  const P = (st?.prev || []).filter(x => x.m);
+  if (!P.length) return [st, meets];
+  const r = { ...st.r }, M = meets.slice();
+  for (const p of P) for (const [id, [d, k]] of Object.entries(p.m)) { const key = p.s + "|" + id; r[key] = p.r[id]; M.push({ id: key, d, k, f: "", t: "", done: true }); }
+  return [{ ...st, r }, M.sort((a, b) => (a.d + a.f).localeCompare(b.d + b.f))];
+}
+export const statsAll = (st, meets) => stats(...joined(st, meets));
+export const hisTask = (k, st) => (!k.to?.length || k.to.includes(st.num)) && (!st.in || k.due >= st.in || !!st.k?.[k.id]);
+export const okUrl = u => !u || /^https:\/\/[^\s"'<>]+$/.test(u);
 export function alertsOf(o) {
   const L = S.set.alerts, a = [];
   if (o.run >= L.run) a.push(["bad", `غاب ${o.run === 2 ? "لقاءين متتاليين" : o.run + " لقاءات متتالية"}`]);

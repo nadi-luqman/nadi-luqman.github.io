@@ -1,10 +1,10 @@
 // الحفظ: المطلوب للفصل، والتسميع بعدد الأخطاء والتقدير، والتقدم
-import { deleteField, get, set, upd } from "./fb.js";
+import { deleteField, get, list, set, upd, where } from "./fb.js";
 import { ICONS } from "./icons.js";
-import { page } from "./nav.js";
+import { page, wide } from "./nav.js";
 import { S, SURAS, isStu, mgr } from "./state.js";
-import { $, $$, cnt, dm, dmy, en, esc, today, uid } from "./util.js";
-import { ask, busy, empty, sheet, toast } from "./ui.js";
+import { $, $$, byName, cnt, dm, dmy, en, esc, today, uid } from "./util.js";
+import { ask, busy, empty, sheet, table, toast } from "./ui.js";
 import { can, roster, termOf } from "./sec.js";
 import { planOf, weekOf } from "./plan.js";
 
@@ -119,6 +119,23 @@ page("quran", "متابعة الحفظ", async (r, [sid], ctx) => {
   ctx.head("متابعة الحفظ", sec.name);
   r.innerHTML = `<a class="btn soft" href="#hifz/${sec.term}/${sid}">${ICONS.plan}المطلوب للفصل${X.need.length ? `: ${cnt(X.need.length, "سورة", "سورتان", "سور", "سورة").replace("سورة واحد", "سورة واحدة")}` : ""}</a>${R.length ? `<section class="card">${R.map(s => { const x = qRows(s.q)[0], H = X.of(s); return `<button class="lr" data-q="${s.num}"><div class="gr"><b>${esc(s.name)}</b><small>${x ? `${esc(qName(x))}، <bdi>${dm(x.d)}</bdi>${x.e === undefined ? "" : "، " + errT(x.e)}` : "لا يوجد تسميع بعد"}</small>${H.n ? `<div class="bar"><i style="width:${Math.round(H.pct * 100)}%"></i></div><small>أنجز ${H.done} من ${H.n}${H.more.length ? "، وزيادة" : ""}</small>` : ""}</div>${x ? gTag(x) : ""}${ICONS.chev}</button>`; }).join("")}</section>` : `<div class="card">${empty("لا يوجد طلاب في الشعبة بعد.")}</div>`}`;
   $$("[data-q]", r).forEach(b => (b.onclick = () => qSheet(sid, R.find(s => s.num === b.dataset.q), ed, X, ctx.again)));
+});
+
+// ---------- كل الشعب ----------
+export async function hifzAll(t, only) {
+  const secs = only || (await list("sections", where("term", "==", t.id))).sort(byName);
+  return Promise.all(secs.map(async s => { const [R, need] = await Promise.all([roster(s.id), needOf(s.id, t)]), L = R.map(x => ({ ...x, sec: s, tq: inTerm(x.q, t) })).map(x => ({ ...x, H: progress(x.tq, need), last: qRows(x.tq)[0], qn: Object.keys(x.tq).length })); return { s, need, L, pct: L.length && need.length ? L.reduce((a, x) => a + x.H.pct, 0) / L.length : null }; }));
+}
+const pc = v => (v == null ? "—" : Math.floor(v * 100) + "%");
+page("qall", "متابعة الحفظ", async (r, [tid], ctx) => {
+  const t = tid ? await get("terms/" + tid) : S.term; if (!t) { r.innerHTML = `<div class="card">${empty("لا يوجد فصل جارٍ.")}</div>`; return; }
+  ctx.head("متابعة الحفظ", t.name);
+  const A = await hifzAll(t), L = A.flatMap(a => a.L), P = L.filter(x => x.H.n), avg = P.length ? P.reduce((a, x) => a + x.H.pct, 0) / P.length : null, W = wide() && L.length;
+  r.innerHTML = `<section class="card"><div class="k3" style="margin:0"><div><b><bdi>${pc(avg)}</bdi></b><span>متوسط الإنجاز</span></div><div><b>${P.filter(x => x.H.done === x.H.n).length}</b><span>أتمّوا المطلوب</span></div><div><b>${L.filter(x => !x.qn).length}</b><span>لم يسمّعوا بعد</span></div></div></section>
+  <a class="btn soft" href="#hifz/${t.id}">${ICONS.plan}المطلوب للفصل</a>
+  <section class="card"><h2 class="gh">الشعب</h2>${A.map(({ s, need, L, pct }) => `<a class="lr" href="#quran/${s.id}"><div class="gr"><b>${esc(s.name)}</b>${need.length ? `<div class="bar"><i style="width:${Math.round((pct || 0) * 100)}%"></i></div>` : ""}<small>${need.length ? `${cnt(L.length, "طالب", "طالبان", "طلاب", "طالباً")}، ${L.filter(x => x.H.done === x.H.n).length} أتمّوا المطلوب` : "لم يُحدَّد المطلوب بعد"}</small></div>${need.length ? `<b><bdi>${pc(pct)}</bdi></b>` : ""}${ICONS.chev}</a>`).join("") || empty("لا توجد شعب بعد.")}</section>
+  ${L.length ? `<section class="card ${W ? "ct" : ""}" id="ql">${W ? "" : `<h2>الأقل إنجازاً</h2>${P.slice().sort((a, b) => a.H.pct - b.H.pct || byName(a, b)).slice(0, 15).map(x => `<a class="lr" href="#stu/${x.sec.id}/${x.num}"><div class="gr"><b>${esc(x.name)}</b><small>${esc(x.sec.name)}، ${x.last ? `آخر تسميع <bdi>${dm(x.last.d)}</bdi>` : "لم يسمّع بعد"}</small></div><span class="tag">${x.H.done} من ${x.H.n}</span>${ICONS.chev}</a>`).join("") || '<p class="mut mt">حدّد المطلوب ليظهر الترتيب.</p>'}`}</section>` : ""}`;
+  if (W) table($("#ql", r), "qall", [["name", "الاسم", x => x.name], ["sec", "الشعبة", x => x.sec.name], ["pct", "الإنجاز", x => (x.H.n ? x.H.pct : -1), x => (x.H.n ? `<bdi>${pc(x.H.pct)}</bdi>` : "—")], ["done", "السور", x => x.H.done, x => (x.H.n ? `${x.H.done} من ${x.H.n}` : "—")], ["qn", "التسميع", x => x.qn], ["d", "آخر تسميع", x => x.last?.d || "", x => (x.last ? `<bdi>${dm(x.last.d)}</bdi>` : "—")], ["g", "آخر تقدير", x => x.last?.g || "z", x => (x.last ? gTag(x.last) : "—")]], L, x => `stu/${x.sec.id}/${x.num}`);
 });
 
 // ---------- المطلوب للفصل ----------
