@@ -49,7 +49,7 @@ const closeUM = () => { $("#um")?.remove(); $("#av")?.setAttribute("aria-expande
 function openUM() {
   const d = document.createElement("div"), role = isStu() ? (S.me.grade ? "الصف " + S.me.grade : "طالب") : (S.me.roles || []).map(x => ROLES[x]?.[0]).join("، ") || "مشرف";
   d.id = "um"; d.className = "um"; d.setAttribute("role", "menu");
-  d.innerHTML = `<div class="umh"><span class="av">${esc(initial())}</span><div class="gr"><b>${esc(S.me.name)}</b><small><bdi>${S.num}</bdi>، ${esc(role)}</small></div></div><button class="umi" data-u="me" role="menuitem">${ICONS.user}<span>حسابي وبطاقتي</span></button><div class="umi">${ICONS.look}<span>المظهر</span></div>${modeSeg()}<button class="umi out" data-u="out" role="menuitem">${ICONS.out}<span>تسجيل الخروج</span></button><p class="sig">تصميم وتطوير عارف اللبدي</p>`;
+  d.innerHTML = `<div class="umh"><span class="av">${esc(initial())}</span><div class="gr"><b>${esc(S.me.name)}</b><small><bdi>${S.num}</bdi>، ${esc(role)}</small></div></div><button class="umi" data-u="me" role="menuitem">${ICONS.user}<span>حسابي وبطاقتي</span></button><div class="umi">${ICONS.look}<span>المظهر</span></div>${modeSeg()}<button class="umi out" data-u="out" role="menuitem">${ICONS.out}<span>تسجيل الخروج</span></button><p class="sig">تصميم وتطوير مؤسسة ميراث العلم والأدب</p>`;
   $("#top").append(d); $("#av").setAttribute("aria-expanded", "true");
   d.onclick = e => { const u = e.target.closest("[data-u]")?.dataset.u, m = e.target.closest("[data-m]"); if (m) { setMode(m.dataset.m); $$("[data-m]", d).forEach(b => b.setAttribute("aria-selected", b === m)); } if (u) { closeUM(); u === "me" ? go("me") : leave(); } };
 }
