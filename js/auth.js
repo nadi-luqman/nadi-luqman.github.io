@@ -22,11 +22,11 @@ const WD = matchMedia("(min-width:1000px)");
 
 // ---------- الشاشات: كل واحدة خطوات، وكل خطوة حقول ----------
 const F = L => `<div class="fs">${L.map(field).join("")}</div>`;
-const NID = { k: "nid", l: "الرقم الوطني أو رقم الوثيقة", req: 1, t: "tel", max: 20 }, DOB = { k: "dob", l: "تاريخ الميلاد", req: 1, t: "dob" };
+const NID = { k: "nid", l: "الرقم الوطني أو رقم الوثيقة", req: 1, t: "doc", max: 20 }, DOB = { k: "dob", l: "تاريخ الميلاد", req: 1, t: "dob" };
 const V = {
   login: { s: [["", () => field({ k: "num", l: "رقمك في نادي لقمان", req: 1, t: "tel", max: 4 }) + `<button type="button" class="fgt" data-v="forgot">نسيت كلمة السر؟</button>` + field({ k: "pw", l: "كلمة السر", t: "password", req: 1 })]], ok: "دخول" },
   act: { t: "تفعيل الحساب", s: [["بياناتك", () => F([{ k: "num", l: "رقمك في نادي لقمان", req: 1, t: "tel", max: 4 }, { k: "phone", l: "هاتف التواصل", req: 1, t: "tel", max: 20 }, DOB, NID])], ["كلمة السر", () => field({ k: "pw", l: "كلمة سر جديدة", req: 1, t: "password" }) + rules + field({ k: "pw2", l: "تأكيد كلمة السر", req: 1, t: "password" })]], ok: "تفعيل الحساب" },
-  app: { t: "تسجيل طالب جديد", s: [["الطالب", () => F([{ k: "name", l: "الاسم الرباعي", req: 1, max: 80 }, DOB, { k: "idk", l: "نوع الوثيقة", req: 1, t: "sel", o: IDK, half: 1 }, { k: "nid", l: "رقم الوثيقة", req: 1, t: "tel", max: 20, half: 1 }])], ["المدرسة والسكن", () => F([{ k: "grade", l: "الصف", req: 1, t: "sel", o: [["", "اختر الصف"], ...GRADES] }, { k: "school", l: "المدرسة", req: 1, max: 80 }, { k: "city", l: "مكان السكن", req: 1, max: 80 }])], ["التواصل", () => F([{ k: "phone", l: "هاتف التواصل", req: 1, t: "tel", max: 20 }, { k: "who", l: "لمن هذا الهاتف؟", req: 1, t: "sel", o: ["الأب", "الأم", "الطالب", "غيرهم"] }, { k: "phone2", l: "هاتف الطالب", t: "tel", max: 20 }])]], ok: "إرسال الطلب" },
+  app: { t: "تسجيل طالب جديد", s: [["الطالب", () => F([{ k: "name", l: "الاسم الرباعي", req: 1, max: 80 }, DOB, { k: "idk", l: "نوع الوثيقة", req: 1, t: "sel", o: IDK, half: 1 }, { k: "nid", l: "رقم الوثيقة", req: 1, t: "doc", max: 20, half: 1 }])], ["المدرسة والسكن", () => F([{ k: "grade", l: "الصف", req: 1, t: "sel", o: [["", "اختر الصف"], ...GRADES] }, { k: "school", l: "المدرسة", req: 1, max: 80 }, { k: "city", l: "مكان السكن", req: 1, max: 80 }])], ["التواصل", () => F([{ k: "phone", l: "هاتف التواصل", req: 1, t: "tel", max: 20 }, { k: "who", l: "لمن هذا الهاتف؟", req: 1, t: "sel", o: ["الأب", "الأم", "الطالب", "غيرهم"] }, { k: "phone2", l: "هاتف الطالب", t: "tel", max: 20 }])]], ok: "إرسال الطلب" },
   st: { t: "متابعة الطلب", s: [["بيانات الطالب", () => F([NID, DOB]) + '<div id="res" aria-live="polite"></div>']], ok: "عرض حالة الطلب" },
 };
 const DO = {

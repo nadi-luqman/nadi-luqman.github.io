@@ -50,7 +50,7 @@ export const field = f => {
   const i = f.t === "dob" ? dobIn(a, f.v) : f.t === "sel" ? `<select ${a}>${f.o.map(o => { const [v, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}" ${String(f.v ?? "") === String(v) ? "selected" : ""}>${esc(l)}</option>`; }).join("")}</select>`
     : f.t === "area" ? `<textarea ${a} rows="${f.rows || 3}" maxlength="${f.max || 600}" placeholder="${esc(f.ph || "")}">${esc(f.v ?? "")}</textarea>`
     : f.t === "chk" ? `<label class="chk"><input type="checkbox" ${a} ${f.v ? "checked" : ""}><span>${esc(f.l)}</span></label>`
-    : `<input ${a} type="${f.t === "num" ? "text" : f.t || "text"}" ${f.t === "num" ? 'inputmode="decimal" dir="ltr"' : f.t === "tel" ? 'dir="ltr" inputmode="tel"' : ""} value="${esc(f.v ?? "")}" placeholder="${esc(f.ph || "")}" ${f.max ? `maxlength="${f.max}"` : ""}>`;
+    : `<input ${a} type="${["num", "doc"].includes(f.t) ? "text" : f.t || "text"}" ${f.t === "num" ? 'inputmode="decimal" dir="ltr"' : f.t === "tel" ? 'dir="ltr" inputmode="tel"' : f.t === "doc" ? 'dir="ltr" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"' : ""} value="${esc(f.v ?? "")}" placeholder="${esc(f.ph || "")}" ${f.max ? `maxlength="${f.max}"` : ""}>`;
   return `<div class="f ${f.half ? "half" : ""}">${f.t === "chk" ? "" : `<label for="${id}">${esc(f.l)}${f.req ? "" : f.opt === false ? "" : ' <i class="opt">اختياري</i>'}</label>`}${i}${f.h ? `<small>${esc(f.h)}</small>` : ""}</div>`;
 };
 export const vals = root => Object.fromEntries($$("[name]", root).map(e => [e.name, e.type === "checkbox" ? e.checked : e.inputMode === "decimal" ? (e.value.trim() === "" ? 0 : +en(e.value)) : en(e.value.trim())]));
