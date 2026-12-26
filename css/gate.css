@@ -1,5 +1,5 @@
 /* الافتتاحية وشاشات الدخول */
-body:has(#auth:not([hidden])) .art{background-image:none!important}
+body:has(#auth:not([hidden]):not(.op)) .art{background-image:none!important}
 #auth{--ih:50px;--lm:12px;--lb:5px;--bm:16px;--gp:18px;--st:178px;--cr:#fff4ee;--e:cubic-bezier(.65,0,.2,1);position:relative;container-type:inline-size;max-width:480px;min-height:100dvh;margin:0 auto;padding:0;overflow:hidden}
 @media(max-height:760px){#auth{--ih:46px;--lm:9px;--lb:3px;--bm:12px;--gp:12px;--st:148px}}@media(max-height:610px){#auth{--ih:42px;--lm:6px;--lb:1px;--bm:9px;--gp:9px;--st:138px}}
 .cur{position:absolute;inset:0 0 auto;height:var(--ch,296px);overflow:hidden;color:var(--cr);background:linear-gradient(165deg,#42806d 35%,#33695a);border-radius:0 0 34px 34px;box-shadow:0 12px 30px #0f2a2233;transition:height .8s var(--e),border-radius .8s}
@@ -17,3 +17,20 @@ body:has(#auth:not([hidden])) .art{background-image:none!important}
 .gd{padding:12px 0 0}.gd h2{font-size:21px}.gd>p{color:var(--mut)}.gd ol{margin:8px 0 0;padding-inline-start:20px}.gd li{margin-top:6px}.gd>.btn{margin-top:var(--bm)}
 .kd{position:relative;overflow:hidden;border-radius:24px;margin-top:14px;padding:18px;color:#fff4ee;background:linear-gradient(150deg,#42806d 40%,#33695a);box-shadow:0 14px 28px #0f2a2238;animation:kd .7s var(--ease) both}@keyframes kd{from{opacity:0;transform:translateY(34px) rotate(-3deg)}}.kd .eng{width:190px;left:-30px;top:-34px}.kd>*:not(.eng){position:relative}.kd img{position:absolute!important;left:18px;top:18px;width:66px;height:68px}.kd h3{font-size:21px;line-height:1.4;padding-left:78px;overflow-wrap:anywhere}.kd dl{display:flex;gap:26px;margin:26px 0 0}.kd dt{font-size:13.5px}.kd dd{margin:0;font-weight:700;font-size:20px}
 .quick .cur,#auth.quick .cur .lgo,.quick .gm,.quick .gm>*{transition-duration:.45s;transition-delay:0s}.now *{transition:none!important}
+
+.dh{display:none}
+/* لمن سجّل دخوله: ستارة كاملة ترتفع عن الموقع */
+#auth.op{position:fixed;inset:0;max-width:none;min-height:0;z-index:40;transition:transform .6s var(--e)}.op .gm,.op .hd{display:none}.op.up{transform:translateY(-102%)}.op.up .cur{border-radius:0 0 34px 34px;transition:border-radius .2s}
+/* الكمبيوتر: لوحة الشعار في اليمين، والنموذج بجانبها */
+@media(min-width:1000px){
+#auth{--ih:48px;--lm:14px;--lb:5px;--bm:18px;max-width:none;--pw:min(42vw,760px)}
+.cur{position:fixed;inset:0 0 0 auto;width:var(--pw);height:100dvh!important;border-radius:34px 0 0 34px;transition:width .85s var(--e),border-radius .8s}.intro .cur{width:100vw;border-radius:0}
+.cur .eng{width:min(46vh,420px);left:-70px;top:-60px}.cur .eng+.eng{width:min(56vh,520px);right:-150px;top:auto;bottom:-90px}
+#auth .cur .lgo,#auth.step .cur .lgo{top:50%;transform:translateY(-54%) scale(1.45)}#auth.intro .cur .lgo{transform:translateY(-54%) scale(1.6)}.step .lgo .nm{opacity:1}
+.hd{display:none}.dh{display:flex;align-items:center;gap:14px;margin-bottom:18px}.dh h1{font-size:27px;line-height:1.3}.dh small{display:block;font-size:16px;font-weight:400;color:var(--mut)}.dh .bk{display:none;background:var(--card);border-color:var(--edge);color:var(--ink);box-shadow:var(--sh)}.step .dh .bk{display:grid}
+.gm,.step .gm{min-height:100dvh;margin-right:var(--pw);padding:28px 32px;display:flex;flex-direction:column;justify-content:center;align-items:center;transition:none}.gm>*{width:min(100%,460px)}.gm:has(.g-act)>*{width:min(100%,700px)}.gm:has(.g-app)>*{width:min(100%,800px)}
+.gc{padding:8px 26px 24px}.g-app fieldset{border:0;margin:0;padding:0}.g-app fieldset+fieldset{border-top:1px solid var(--line);margin-top:18px}.g-app legend{float:right;width:100%;font-weight:700;color:var(--acc);padding-top:14px}.g-app .fs{clear:both;display:grid;grid-template-columns:repeat(6,1fr);gap:0 14px}.g-app .fs>.f{grid-column:span 2;width:auto}.g-app fieldset:first-child .fs>.f{grid-column:span 3}.g-act .fs{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}.g-act .fs>.f{width:auto}
+.ga{justify-content:flex-end}.g-app .ga>.btn,.g-act .ga>.btn{width:auto;min-width:200px}.g-act .ga .pv{min-width:120px}
+#auth.op .cur{width:100vw;border-radius:0}.op.up{transform:translateX(102%)!important}.op.up .cur{border-radius:34px 0 0 34px!important}
+}
+@media(min-width:1000px) and (max-height:700px){#auth{--ih:42px;--lm:8px;--lb:2px;--bm:12px}.gm,.step .gm{padding-block:16px}.dh{margin-bottom:10px}.dh h1{font-size:23px}.g-app legend{padding-top:8px}.g-app fieldset+fieldset{margin-top:10px}.gc{padding:4px 24px 16px}#auth .cur .lgo,#auth.step .cur .lgo{transform:translateY(-54%) scale(1.25)}}
