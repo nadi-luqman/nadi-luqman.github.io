@@ -130,8 +130,12 @@ service cloud.firestore {
 
       // اللقاءات والمهام: مستند واحد لكل شعبة
       match /x/{d} {
-        allow read: if seeAll() || stu(s) || sup(s) || (d == 'meets' && role('finance')); // لحساب المنسحب
-        allow write: if mgr() || sup(s);
+        // التشيك (run) للمشرف والإدارة فقط، والتصوير (photo وshoot) لهما وللإعلام. لا يقرؤها الطالب وأهله
+        allow read: if seeAll() || sup(s) || (stu(s) && !(d in ['run', 'photo', 'shoot']))
+          || (d == 'meets' && (role('finance') || role('media'))) // المالية لحساب المنسحب، والإعلام لجدول التصوير
+          || (d in ['photo', 'shoot'] && role('media'));
+        // قرار التصوير للإعلام والمدير، والباقي للمشرف والمدير
+        allow write: if mgr() || (sup(s) && d != 'shoot') || (d == 'shoot' && role('media'));
       }
       // سجل الطالب في الشعبة: حضوره ومهامه
       match /st/{num} {
