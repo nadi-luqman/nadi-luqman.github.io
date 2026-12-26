@@ -6,6 +6,8 @@ const v = new Date().toISOString().replace(/\D/g, "").slice(0, 14), o = { bundle
 await esbuild.build({ ...o, entryPoints: ["js/main.js"], outfile: "app/app.js", format: "esm", external: ["https://*"] });
 await esbuild.build({ ...o, entryPoints: ["css/app.css"], outfile: "app/app.css", external: ["*.svg"] });
 writeFileSync("app/app.css", readFileSync("app/app.css", "utf8").replace(/\.svg\)/g, `.svg?v=${v})`));
-writeFileSync("index.html", readFileSync("index.html", "utf8").replace(/(app\/app\.(?:js|css))\?v=\d+/g, `$1?v=${v}`));
+// لقطة الفتح داخل الصفحة نفسها، فلا تنتظر أي تنزيل
+const op = (await esbuild.build({ ...o, entryPoints: ["js/stage.js"], format: "iife", write: false })).outputFiles[0].text.replace(/<\/script/g, "<\\/script");
+writeFileSync("index.html", readFileSync("index.html", "utf8").replace(/<script id="open">[\s\S]*?<\/script>/, () => `<script id="open">${op}</script>`).replace(/(app\/app\.(?:js|css))\?v=\d+/g, `$1?v=${v}`));
 writeFileSync("sw.js", readFileSync("sw.js", "utf8").replace(/BUILD = "\d+"/, `BUILD = "${v}"`));
 console.log(v);
