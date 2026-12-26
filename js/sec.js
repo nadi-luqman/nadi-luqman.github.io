@@ -12,15 +12,13 @@ import { bindFix, fixBar, fixNote, fixes, fx, mine, work } from "./fix.js";
 import { QG, errT, hifzCtx, qForm, qName, qRows, qSheet, quranCard } from "./hifz.js";
 
 export async function mySections() {
-  const A = await list("sections", where("staff", "array-contains", S.num), where("open", "==", true));
-  const B = await list("sections", where("sub.num", "==", S.num), where("open", "==", true));
+  const [A, B] = await Promise.all([list("sections", where("staff", "array-contains", S.num), where("open", "==", true)), list("sections", where("sub.num", "==", S.num), where("open", "==", true))]);
   return [...A, ...B.filter(s => !A.some(a => a.id === s.id) && Date.now() >= s.sub.a && Date.now() < s.sub.z)];
 }
 export const termOf = async sec => (S.term?.id === sec.term ? S.term : await get("terms/" + sec.term));
 export const roster = async sid => (await list(`sections/${sid}/st`)).filter(s => s.on !== false).sort(byName);
 export async function loadSec(sid) {
-  const sec = await get("sections/" + sid);
-  const [x, term] = await Promise.all([get(`sections/${sid}/x/meets`), termOf(sec)]);
+  const [sec, x] = await Promise.all([get("sections/" + sid), get(`sections/${sid}/x/meets`)]), term = await termOf(sec);
   return { sec, term, x, meets: meetList(x, term?.hol) };
 }
 const isSup = sec => mgr() || (sec.sups || []).includes(S.num);
@@ -238,12 +236,12 @@ page("stu", "الطالب", async (r, [sid, num], ctx) => {
 // رئيسية المشرف
 export async function supCards(secs, D = {}) {
   const top = [], H = (await Promise.all(secs.map(async (s, i) => {
-    const [L, X] = await Promise.all([loadSec(s.id), runData(s.id)]); D[s.id] = { sec: s, meets: L.meets, X }; top[i] = homeRun(s, L.meets, X, secs.length > 1);
-    const wp = await weekPlan(s, L.term), n = nextMeet(L.meets), miss = undone(L).filter(m => m.id !== n?.id), R = await roster(s.id), tk = Object.keys((await get(`sections/${s.id}/x/tasks`))?.t || {}), nm = (await list(`sections/${s.id}/msgs`, orderBy("at", "desc"), limit(20))).filter(m => !m.seen).length, w = R.reduce((c, x) => c + tk.filter(k => x.k?.[k] === "done").length, 0), al = R.map(x => [x, alertsOf(statsAll(x, L.meets))]).filter(x => x[1].length);
+    const [L, X, wp, R, tk0, ms, FX] = await Promise.all([loadSec(s.id), runData(s.id), termOf(s).then(t => weekPlan(s, t)), roster(s.id), get(`sections/${s.id}/x/tasks`), list(`sections/${s.id}/msgs`, orderBy("at", "desc"), limit(20)), fixes(s.id)]); D[s.id] = { sec: s, meets: L.meets, X }; top[i] = homeRun(s, L.meets, X, secs.length > 1);
+    const n = nextMeet(L.meets), miss = undone(L).filter(m => m.id !== n?.id), tk = Object.keys(tk0?.t || {}), nm = ms.filter(m => !m.seen).length, w = R.reduce((c, x) => c + tk.filter(k => x.k?.[k] === "done").length, 0), al = R.map(x => [x, alertsOf(statsAll(x, L.meets))]).filter(x => x[1].length);
     return `<section class="hero"><img class="fth" src="feather.svg" alt="">${heroTop(s.name, L.term?.name ? esc(L.term.name) : "")}<div class="hs"><div><b>${R.length}</b><span>الطلاب</span></div><div><b>${L.meets.filter(m => m.done).length} <i>من ${L.meets.filter(m => !m.off).length}</i></b><span>لقاء مسجّل</span></div></div><div class="row"><a class="btn white" href="#sec/${s.id}">فتح الشعبة</a><a class="btn hg" href="#sec/${s.id}/tasks">المهام${w ? ` (${w})` : ""}</a></div></section>
     ${wp ? `<a class="card" style="color:inherit;text-decoration:none" href="#plan/${s.term}/${s.id}"><div class="mut sm">خطة هذا الأسبوع</div><b>${esc([wp.v, wp.q].filter(Boolean).join("، "))}</b></a>` : ""}
     ${nm ? `<a class="al ok" style="text-decoration:none" href="#sec/${s.id}/msgs">${ICONS.notes}<span>${nm === 1 ? "رسالة جديدة من الأهل" : `رسائل جديدة من الأهل: ${nm}`}</span></a>` : ""}
-    ${fixNote((await fixes(s.id)).filter(x => x.d >= addDays(today(), -3)), 2)}
+    ${fixNote(FX.filter(x => x.d >= addDays(today(), -3)), 2)}
     ${miss.slice(-2).map(m => `<a class="al warn" style="text-decoration:none" href="#meet/${s.id}/${m.id}/att">${ICONS.warn}<span>سجّل حضور لقاء ${dayN(m.d)} <bdi>${dm(m.d)}</bdi></span></a>`).join("")}
     ${n ? `<section class="card"><div class="mr">${dayBox(n)}<div><div class="mut sm">اللقاء القادم، ${inDays(n.d)}</div><h2>${KIND[n.k]}، ${span(n.f, n.t)}</h2></div></div>${whereH(n, s)}<div class="row">${n.d === today() ? `<a class="btn" href="#meet/${s.id}/${n.id}/att">تسجيل الحضور</a>` : ""}<a class="btn ${n.d === today() || n.tp?.length ? "soft" : ""}" href="#meet/${s.id}/${n.id}/tp">${n.tp?.length ? "المحاور" : "كتابة المحاور"}</a></div></section>` : ""}
     ${al.length ? `<section class="card"><h2>يحتاجون متابعة</h2>${al.map(([x, a]) => `<a class="lr" href="#stu/${s.id}/${x.num}"><div class="gr"><b>${esc(x.name)}</b><small>${a.map(y => y[1]).join("، ")}</small></div>${ICONS.chev}</a>`).join("")}</section>` : ""}`;

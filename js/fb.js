@@ -13,9 +13,9 @@ export const ref = path => F.doc(db, path);
 export const newRef = path => F.doc(F.collection(db, path));
 
 // شروط الاستعلام مع نصّها، ليُعرف الاستعلام المكرر فلا يُقرأ مرتين
-export const where = (f, o, v) => ({ k: `${f}${o}${JSON.stringify(v)}`, c: F.where(f, o, v) });
-export const orderBy = (f, d) => ({ k: `~${f}${d || ""}`, c: F.orderBy(f, d) });
-export const limit = n => ({ k: "#" + n, c: F.limit(n) });
+export const where = (f, o, v) => ({ k: `${f}${o}${JSON.stringify(v)}`, a: ["w", f, o, v], c: F.where(f, o, v) });
+export const orderBy = (f, d) => ({ k: `~${f}${d || ""}`, a: ["o", f, d], c: F.orderBy(f, d) });
+export const limit = n => ({ k: "#" + n, a: ["l", n], c: F.limit(n) });
 
 // الحد المجاني 50 ألف قراءة يومياً: ما قُرئ يبقى 5 دقائق، والتعديل يمسح مجموعته وحدها
 const CACHE = new Map(), LIVE = /^(\[\])?(apps|appStatus|msgs|numbers|activations|acts|fees|pays)(\/|\?|$)/;
@@ -31,14 +31,20 @@ const keep = (k, f) => {
   CACHE.set(k, { p, at: Date.now() });
   return p;
 };
+// فتح أسرع: يُحفظ على الجهاز عنوان كل ما طلبته الرئيسية (بلا بيانات)، فيُطلب كله معاً في الفتح التالي بدل واحد بعد الآخر
+let REC = null;
+const note = (t, p, q = []) => REC?.set(t + p + JSON.stringify(q.map(x => x.a)), [t, p, q.map(x => x.a)]);
+export const record = () => { const m = (REC = new Map()); return () => { if (REC === m) REC = null; return [...m.values()].slice(0, 80); }; };
+const MK = { w: (f, o, v) => where(f, o, v), o: (f, d) => orderBy(f, d ?? undefined), l: n => limit(n) };
+export const warm = L => { for (const [t, p, q] of L) try { ({ g: get, l: list, c: count })[t](p, ...q.map(([k, ...a]) => MK[k](...a))).catch(() => {}); } catch {} };
 // يعيد بيانات المستند، أو null إن لم يوجد
-export const get = path => keep(path, async () => {
+export const get = path => (note("g", path), keep(path, async () => {
   const d = await F.getDoc(ref(path));
   return d.exists() ? { id: d.id, ...d.data() } : null;
-});
-export const list = (path, ...q) => keep(`[]${path}${q.length ? "?" + q.map(x => x.k).join("&") : ""}`, async () => (await F.getDocs(F.query(F.collection(db, path), ...q.map(x => x.c)))).docs.map(d => ({ id: d.id, ...d.data() }))).then(l => l.slice());
+}));
+export const list = (path, ...q) => (note("l", path, q), keep(`[]${path}${q.length ? "?" + q.map(x => x.k).join("&") : ""}`, async () => (await F.getDocs(F.query(F.collection(db, path), ...q.map(x => x.c)))).docs.map(d => ({ id: d.id, ...d.data() }))).then(l => l.slice()));
 // العدد فقط: قراءة واحدة مهما كثرت السجلات
-export const count = (path, ...q) => keep(`#${path}?${q.map(x => x.k).join("&")}`, async () => (await F.getCountFromServer(F.query(F.collection(db, path), ...q.map(x => x.c)))).data().count);
+export const count = (path, ...q) => (note("c", path, q), keep(`#${path}?${q.map(x => x.k).join("&")}`, async () => (await F.getCountFromServer(F.query(F.collection(db, path), ...q.map(x => x.c)))).data().count));
 const done = path => x => (drop(path), x);
 export const set = (path, v, o) => F.setDoc(ref(path), v, o || {}).then(done(path));
 export const upd = (path, v) => F.updateDoc(ref(path), v).then(done(path));

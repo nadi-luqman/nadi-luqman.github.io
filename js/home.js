@@ -53,7 +53,11 @@ page("home", "الرئيسية", async (r, _, ctx) => {
   if (isStu()) return studentHome(r, ctx);
   const secs = await mySections();
   ctx.head("أهلاً " + S.me.name.split(" ")[0], new Date().getHours() < 12 ? "صباح الخير" : "مساء الخير");
-  const D = {}, [st, [run, own2], ...P] = await Promise.all([strip(secs.length, secs.some(s => (s.staff || []).includes(S.num))), secs.length ? supCards(secs, D) : ["", ""], seeAll() ? leadHome() : secs.length ? staffHomeComps(secs) : "", !seeAll() && has("reg") ? regHome() : "", !seeAll() && has("finance") ? finHome() : "", isMedia() || (!seeAll() && has("media")) ? mediaHome() : ""]);
+  const D = {}, J = [strip(secs.length, secs.some(s => (s.staff || []).includes(S.num))), secs.length ? supCards(secs, D) : ["", ""], seeAll() ? leadHome() : secs.length ? staffHomeComps(secs) : "", !seeAll() && has("reg") ? regHome() : "", !seeAll() && has("finance") ? finHome() : "", isMedia() || (!seeAll() && has("media")) ? mediaHome() : ""], all = (S.full = Promise.all(J)), SK = '<div class="sk"></div>';
+  // في لقطة الفتح: إن انتهت الكتابة قبل البيانات، يظهر الجاهز الآن ويكتمل الباقي في مكانه
+  const late = S.op && (await Promise.race([all.then(() => 0, () => 0), S.op.then(() => 1)]));
+  const [st, [run, own2], ...P] = await (late ? Promise.all(J.map((p, k) => Promise.race([p, Promise.resolve(k === 1 ? ["", SK] : SK)]).catch(() => ""))) : all);
+  if (late) all.then(() => setTimeout(() => r.isConnected && ctx.again(), 60), () => ctx.again());
   const own = secs.length && S.term && !seeAll() ? '<a class="btn soft" href="#mine">التزامي كمشرف</a>' : "";
   r.innerHTML = run + st + (own2 + P.join("") + own || `<div class="card">${empty("لم تُسند إليك شعبة بعد.")}</div>`);
   setTimeout(dot);

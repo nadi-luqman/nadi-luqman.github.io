@@ -5,7 +5,7 @@ const HTML = `<div class="cur">${ENG}${ENG}<div class="hd"><div><button class="b
 // ---------- الافتتاحية: الريشة تكتب «لقمان» ثم ترتفع الستارة ----------
 export const calm = () => window.__notour || matchMedia("(prefers-reduced-motion:reduce)").matches;
 const K = 0.29527, TIP = [163.4, 344.6], R = -64, SC = 0.62, ez = t => (t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2);
-const T1 = 260, T2 = T1 + 1200, T3 = T2 + 230, T4 = T3 + 520, T5 = T4 + 480, END = T5 + 750;
+const T1 = 260, T2 = T1 + 1200, T3 = T2 + 230, T4 = T3 + 520, T5 = T4 + 480, END = T5 + 1250; // يثبت الشعار والاسم كاملين 0.9 ثانية قبل أن ترتفع الستارة
 let raf, qt, fin = null, hold = false, ended = false;
 const segs = () => ["l", "q", "m", "a", "n"].map(k => { const p = $("#w-" + k); return { p, L: p.getTotalLength() }; });
 const ink = (s, l) => { s.p.style.strokeDasharray = s.L + 1; s.p.style.strokeDashoffset = s.L + 1 - l; s.p.style.visibility = l > 0 ? "" : "hidden"; };

@@ -1,6 +1,6 @@
 // نقطة البداية: الجلسة، والرئيسية، والإعلانات، والحساب
 import { EmailAuthProvider, onAuthStateChanged, reauthenticateWithCredential, signOut, updatePassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { add, count, auth, clearCache, get, list, upd, where, del } from "./fb.js";
+import { add, count, auth, clearCache, get, list, record, upd, warm, where, del } from "./fb.js";
 import { ICONS } from "./icons.js";
 import { dot, go, leave, modeSeg, page, onHash, render, setMode, swap, wide } from "./nav.js";
 import { shrink } from "./image.js";
@@ -103,24 +103,30 @@ function tour() {
 async function enter(u) {
   if (window.__act) return;
   LS.s("lq_in", u ? "1" : "0");
-  if (!u) { S.user = null; $("#boot")?.remove(); return show(); }
-  const op = opening();
+  if (!u) { S.user = null; try { Object.keys(localStorage).filter(k => k.startsWith("lq_w_")).forEach(k => localStorage.removeItem(k)); } catch {} $("#boot")?.remove(); return show(); }
+  const op = (S.op = opening()), WK = "lq_w_" + u.uid, home = /^#?(home)?$/.test(location.hash);
+  let ready = false, dead = false, up = null;
   if (op) $("#boot")?.remove();
   try {
     clearCache();
-    const a = await get("users/" + u.uid);
-    if (!a) { await signOut(auth); toast("أُعيد تعيين حسابك. فعّله من جديد", true); return; }
+    let W = []; try { W = JSON.parse(LS.g(WK)) || []; } catch {}
+    warm(W.filter(x => home || /^(users|people|settings|terms)/.test(x[1])));
+    const stop = record();
+    // الستارة ترتفع في موعدها، ولا تنتظر الشبكة البطيئة
+    up = op?.then(() => { if (dead) return; if (!ready) { $("#top").innerHTML = '<h1>نادي لقمان التربوي<small>جارٍ تحميل بياناتك</small></h1>'; $("#main").innerHTML = '<div class="sk"></div><div class="sk"></div>'; $("#app").hidden = false; } return lift(); });
+    const [a, set, T] = await Promise.all([get("users/" + u.uid), get("settings/main"), list("terms")].map((p, i) => (i ? p.catch(() => null) : p)));
+    if (!a) { dead = true; await signOut(auth); toast("أُعيد تعيين حسابك. فعّله من جديد", true); return; }
     S.user = u; S.num = a.num;
-    const [me, set, T] = await Promise.all([get("people/" + a.num), get("settings/main"), list("terms")]);
-    S.me = me; S.term = T.find(t => t.st === "open") || null; S.set = { ...DEFAULTS, ...set, alerts: { ...DEFAULTS.alerts, ...S.term?.alerts } };
-    $("#boot")?.remove(); if (!op) lift(); $("#app").hidden = false;
-    await render();
+    S.me = await get("people/" + a.num); if (!T) throw new Error("terms"); S.term = T.find(t => t.st === "open") || null; S.set = { ...DEFAULTS, ...set, alerts: { ...DEFAULTS.alerts, ...S.term?.alerts } };
+    $("#boot")?.remove(); if (!op) lift(); $("#app").hidden = false; ready = true;
+    await render(); await S.full?.catch(() => {});
+    const seen = stop(); if (home && seen.length) LS.s(WK, JSON.stringify(seen));
     syncAll().catch(() => {});
     if (isStu()) compsDot();
     anns().then(l => { if (l[0] && LS.g("lq_ann") !== l[0].d + l[0].id && !location.hash.startsWith("#ann")) { S.dots.ann = true; dot(); } }).catch(() => {});
-    if (op) { await op; await lift(); }
+    await up; S.op = null;
     if (!LS.g(tourKey()) && !window.__notour) setTimeout(tour, 500);
-  } catch (e) { console.error(e); $("#boot")?.remove(); lift(); $("#app").hidden = false; $("#main").innerHTML = '<div class="card empty"><p>تعذّر الاتصال. تأكد من الإنترنت.</p><button class="btn mt" onclick="location.reload()">إعادة المحاولة</button></div>'; }
+  } catch (e) { console.error(e); dead = true; $("#boot")?.remove(); lift(); $("#app").hidden = false; $("#main").innerHTML = '<div class="card empty"><p>تعذّر الاتصال. تأكد من الإنترنت.</p><button class="btn mt" onclick="location.reload()">إعادة المحاولة</button></div>'; }
 }
 window.__enter = enter;
 // الأجهزة الضعيفة: بطاقات سادة بالألوان نفسها بدل الزجاج
