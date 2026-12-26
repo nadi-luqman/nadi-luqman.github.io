@@ -11,6 +11,7 @@ service cloud.firestore {
     function roles() { return get(meRef()).data.get('roles', []); }
     function role(r) { return hasUser() && (r in roles() || 'admin' in roles()); }
     function mgr() { return role('manager'); }
+    function media() { return hasUser() && 'media' in roles(); }
     function seeAll() { return hasUser() && roles().hasAny(['admin', 'manager', 'owner']); }
     function sec(s) { return get(/databases/$(db)/documents/sections/$(s)).data; }
     function staffOf(d) {
@@ -20,6 +21,9 @@ service cloud.firestore {
                 && request.time.toMillis() >= d.sub.a && request.time.toMillis() < d.sub.z));
     }
     function sup(s) { return staffOf(sec(s)); }
+    // المدير لا يعدّل عمل المشرف إلا بسجل تصحيح كتب فيه السبب خلال الساعات الأخيرة
+    function fixDoc(s) { return get(/databases/$(db)/documents/sections/$(s)/fix/$(N().fix)).data; }
+    function fixed(s) { return mgr() && N().get('fix', '') != '' && fixDoc(s).by == myNum() && request.time.toMillis() - fixDoc(s).at.toMillis() < 10800000; }
     function stu(s) { return hasUser() && get(meRef()).data.get('sec', '') == s; }
     function N() { return request.resource.data; }
     function only(k) { return N().diff(resource.data).affectedKeys().hasOnly(k); }
@@ -134,21 +138,34 @@ service cloud.firestore {
         allow read: if seeAll() || sup(s) || (stu(s) && !(d in ['run', 'photo', 'shoot']))
           || (d == 'meets' && (role('finance') || role('media'))) // المالية لحساب المنسحب، والإعلام لجدول التصوير
           || (d in ['photo', 'shoot'] && role('media'));
-        // قرار التصوير للإعلام والمدير، والباقي للمشرف والمدير
-        allow write: if mgr() || (sup(s) && d != 'shoot') || (d == 'shoot' && role('media'));
+        // التشيك لمشرف الشعبة، وقرار التصوير للإعلام، والباقي للمشرف والمدير
+        allow create, update: if (d == 'run' && (sup(s) || fixed(s)))
+          || (d == 'shoot' && (media() || fixed(s)))
+          || (!(d in ['run', 'shoot']) && (mgr() || sup(s)));
+        allow delete: if mgr();
       }
       // سجل الطالب في الشعبة: حضوره ومهامه
       match /st/{num} {
         allow get: if seeAll() || role('finance') || (stu(s) && myNum() == num) || sup(s) || (hasUser() && myNum() == num);
         allow list: if seeAll() || sup(s);
         allow create, delete: if mgr() || role('reg');
-        allow update: if mgr() || (role('reg') && only(['name', 'grade', 'phone', 'on']))
+        // الحضور والمهام والتسميع (r وk وq) لمشرف الشعبة. ويصحّحها المدير بسبب، أو عند نقل الطالب
+        allow update: if (mgr() && (!N().diff(resource.data).affectedKeys().hasAny(['r', 'k', 'q'])
+              || N().diff(resource.data).affectedKeys().hasAny(['on', 'out']) || sup(s) || fixed(s)))
+          || (role('reg') && only(['name', 'grade', 'phone', 'on']))
           // من خرج من الشعبة يبقى سجله للاطلاع، ولا يغيّره مشرفها
           || (sup(s) && resource.data.get('on', true) != false && only(['r', 'k', 'q', 'last']))
           // الطالب يعلّم مهمته «أتممتها» فقط، ولا يعتمدها ولا يغيّر ما اعتمده المشرف
           || (stu(s) && myNum() == num && only(['k', 'last'])
               && N().k.diff(resource.data.get('k', {})).affectedKeys().hasOnly([N().last])
               && N().k.get(N().last, '') in ['', 'done'] && resource.data.get('k', {}).get(N().last, '') != 'ok');
+      }
+      // تصحيحات المدير: يراها المشرف، ولا تُعدَّل بعد كتابتها
+      match /fix/{id} {
+        allow read: if seeAll() || sup(s);
+        allow create: if mgr() && N().by == myNum() && N().at == request.time && N().why is string && N().why.size() >= 3 && txt('why', 160)
+          && N().keys().hasOnly(['k', 'ref', 't', 'why', 'by', 'n', 'd', 'at']);
+        allow delete: if role('admin');
       }
       match /notes/{id} {
         allow read: if seeAll() || sup(s) || (stu(s) && resource.data.num == myNum() && resource.data.vis == 'out');
@@ -336,8 +353,12 @@ service cloud.firestore {
     }
 
     // استعادة نسخة احتياطية: مدير النظام فقط
-    match /{all=**} {
-      allow read, write: if role('admin');
+    // ما عدا عمل المشرفين (x وst وfix): له قواعده في الشعبة، ولا يُكتب إلا بسبب
+    match /{c}/{all=**} {
+      allow read, write: if role('admin') && c != 'sections';
+    }
+    match /sections/{s}/{c}/{all=**} {
+      allow read, write: if role('admin') && !(c in ['x', 'st', 'fix']);
     }
 
     // ---------- سجل العمليات الحساسة ----------
