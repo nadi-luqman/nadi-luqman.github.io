@@ -1,10 +1,10 @@
 // الافتتاحية، والدخول، والتفعيل، وتسجيل طالب جديد، ومتابعة الطلب
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { auth, batch, get, newRef, serverTimestamp } from "./fb.js";
-import { ENG, LOGO, PEN } from "./logo.js";
 import { GRADES, IDK } from "./state.js";
 import { $, $$, actKey, appKey, emailFor, esc, normId, pad4 } from "./util.js";
 import { busy, check, dobShow, field, toast, vals } from "./ui.js";
+const { ENG, HTML, calm, play, done, quick } = window.__st; // اللقطة في stage.js
 const EYE = '<svg viewBox="0 0 24 24"><path d="M2 12s3.500-7 10-7 10 7 10 7-3.500 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 export const PW = [["8 أحرف أو أكثر", p => p.length >= 8], ["حرف كبير A-Z", p => /[A-Z]/.test(p)], ["حرف صغير a-z", p => /[a-z]/.test(p)], ["رمز خاص !@#$", p => /[^A-Za-z0-9\s]/.test(p)]];
 export function pwFields(r) {
@@ -92,7 +92,9 @@ async function welcome(num) {
 let v = "login", i = 0, val = {}, vw = 0;
 const G = () => $("#auth"), title = (t, s) => { for (const h of [".hd", ".dh"]) { $(h + " h1 span").textContent = t; $(h + " small").textContent = s; } };
 const shell = () => {
-  G().innerHTML = `<div class="cur">${ENG}${ENG}<div class="hd"><div><button class="bk" aria-label="رجوع"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><h1><span></span><small></small></h1></div><div class="pr"><i></i><b></b>${PEN}</div></div>${LOGO}</div><div class="gm"><div class="dh"><button class="bk" aria-label="رجوع"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><h1><span></span><small></small></h1></div><div class="gc"></div><div class="gx"><button class="btn soft" data-v="act">أول مرة تدخل؟ فعّل حسابك</button><p class="sp"><span>طالب جديد؟</span></p><div class="row"><button class="btn soft" data-v="app">تسجيل طالب</button><button class="btn soft" data-v="st">متابعة الطلب</button></div></div></div>`;
+  G().innerHTML = HTML; wire();
+};
+const wire = () => {
   $$(".bk", G()).forEach(b => (b.onclick = () => { keep(); if (i && $(".gc form")) { i--; draw(); } else show(); }));
   $(".cur").onclick = () => G().classList.contains("intro") && done();
   $("#logo").onclick = e => { e.stopPropagation(); if (G().classList.contains("intro")) done(); else if (v === "login") play(); };
@@ -143,70 +145,20 @@ function fit() {
 }
 addEventListener("resize", () => fit());
 export function show(k = "login") {
-  const first = G().hidden || !$(".cur") || G().classList.contains("op");
-  if (first) { G().hidden = false; $("#app").hidden = true; G().className = ""; shell(); }
+  const live = window.__st.live, first = live || G().hidden || !$(".cur") || G().classList.contains("op");
+  if (live) { window.__st.take(false); $("#app").hidden = true; wire(); }
+  else if (first) { G().hidden = false; $("#app").hidden = true; G().className = ""; shell(); }
   if (k !== v || first) val = {};
   v = k; i = 0; draw(); scrollTo(0, 0);
   if (k === "app") get("settings/reg").then(s => { if (s?.open === false && v === "app") { title("التسجيل مغلق", "تسجيل طالب جديد"); $(".gc").innerHTML = '<div class="gd"><h2>التسجيل مغلق الآن</h2><p>لا يستقبل النادي طلبات جديدة حالياً. من سجّل سابقاً يتابع طلبه من «متابعة الطلب».</p><button class="btn" data-v="login">العودة إلى الدخول</button></div>'; } }).catch(() => {});
-  if (first) { document.fonts?.ready.then(fit); if (window.__op) quick(); else { window.__op = true; play(); } }
+  if (first) { document.fonts?.ready.then(fit); document.fonts?.addEventListener("loadingdone", fit); if (live) return; if (window.__op) quick(); else { window.__op = true; play(); } }
 }
 
 // ---------- لمن سجّل دخوله من قبل: اللقطة نفسها عند كل فتح، والبيانات تُحمَّل خلفها ----------
-let fin = null;
-export function opening() {
-  if (window.__op || calm() || document.hidden) { window.__op = true; return null; }
-  window.__op = true; G().hidden = false; shell(); G().className = "op";
-  return new Promise(r => { fin = r; play(); setTimeout(() => fin && done(), 6500); });
-}
+export const opening = () => (window.__st.live ? window.__st.take(true) : null);
 export function lift() {
   const g = G(), end = () => { g.hidden = true; g.innerHTML = ""; g.className = ""; };
   if (!g.classList.contains("op")) return end();
   g.classList.add("up"); return new Promise(r => setTimeout(() => { end(); r(); }, 620));
 }
-addEventListener("keydown", e => { if (["Escape", "Enter", " "].includes(e.key) && !G().hidden && G().classList.contains("intro") && (fin || !e.target.closest?.("form"))) { e.preventDefault(); done(); } });
 
-// ---------- الافتتاحية: الريشة تكتب «لقمان» ثم ترتفع الستارة ----------
-const calm = () => window.__notour || matchMedia("(prefers-reduced-motion:reduce)").matches;
-const K = 0.29527, TIP = [163.4, 344.6], R = -64, SC = 0.62, ez = t => (t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2);
-const T1 = 260, T2 = T1 + 1200, T3 = T2 + 230, T4 = T3 + 520, T5 = T4 + 480, END = T5 + 750;
-let raf, qt;
-const segs = () => ["l", "q", "m", "a", "n"].map(k => { const p = $("#w-" + k); return { p, L: p.getTotalLength() }; });
-const ink = (s, l) => { s.p.style.strokeDasharray = s.L + 1; s.p.style.strokeDashoffset = s.L + 1 - l; s.p.style.visibility = l > 0 ? "" : "hidden"; };
-function done() {
-  cancelAnimationFrame(raf);
-  const q = $("#quill"), l = $("#logo"), op = G().classList.contains("op");
-  if (fin) { fin(); fin = null; }
-  if (!q) return;
-  segs().forEach(s => ink(s, s.L + 1)); q.removeAttribute("transform"); q.style.opacity = ""; l.classList.remove("wr1", "dot", "nam"); if (!op) G().classList.remove("intro");
-}
-function quick() {
-  if (calm()) return;
-  G().classList.add("now", "intro"); void G().offsetWidth; G().classList.remove("now"); G().classList.add("quick");
-  clearTimeout(qt); qt = setTimeout(() => { G().classList.remove("intro"); setTimeout(() => G().classList.remove("quick"), 500); }, 380);
-}
-function play() {
-  cancelAnimationFrame(raf);
-  if (calm()) return;
-  const q = $("#quill"), lg = $("#logo"), sg = segs(), A = sg.slice(0, 4), AL = A.reduce((s, x) => s + x.L, 0);
-  const put = (x, y, r, s) => q.setAttribute("transform", `translate(${x} ${y}) rotate(${r}) scale(${s}) translate(${-TIP[0]} ${-TIP[1]})`), at = (s, l) => { const a = s.p.getPointAtLength(l); return [a.x * K, a.y * K]; }, mv = (a, b, k, h) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k - Math.sin(k * Math.PI) * h];
-  G().classList.add("intro"); lg.classList.remove("dot", "nam"); lg.classList.add("wr1"); sg.forEach(s => ink(s, 0)); q.style.opacity = 0;
-  const s0 = at(sg[0], 0), aE = at(sg[3], sg[3].L), nS = at(sg[4], 0), nE = at(sg[4], sg[4].L);
-  let t0;
-  const f = n => {
-    t0 ??= n; const x = n - t0;
-    if (x >= END || !q.isConnected) return done();
-    if (x < T1) { const k = 1 - (1 - x / T1) ** 3; q.style.opacity = k; put(s0[0] + 40 * (1 - k), s0[1] - 50 * (1 - k), R, SC); }
-    else {
-      q.style.opacity = 1;
-      // «لقما» جرّة واحدة، ثم قوس النون، والريشة مائلة على الجهة الفارغة
-      let l = ez(Math.min(1, (x - T1) / (T2 - T1))) * AL, p = aE, hit = false;
-      for (const s of A) { const c = Math.min(s.L, Math.max(0, l)); ink(s, l >= s.L ? s.L + 1 : c); if (!hit && l <= s.L) { p = at(s, c); hit = true; } l -= s.L; }
-      if (x < T2) put(p[0], p[1], R + Math.sin(x / 110) * 2, SC);
-      else if (x < T3) put(...mv(aE, nS, ez((x - T2) / (T3 - T2)), 14), R, SC);
-      else if (x < T4) { const c = ez((x - T3) / (T4 - T3)) * sg[4].L; ink(sg[4], c); put(...at(sg[4], c), R, SC); }
-      else { ink(sg[4], sg[4].L + 1); lg.classList.add("dot"); const k = ez(Math.min(1, (x - T4) / (T5 - T4))); put(...mv(nE, TIP, k, 34), R * (1 - k), SC + (1 - SC) * k); if (x > T5 - 120) lg.classList.add("nam"); }
-    }
-    raf = requestAnimationFrame(f);
-  };
-  raf = requestAnimationFrame(f);
-}

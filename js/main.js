@@ -104,6 +104,7 @@ function tour() {
 // ---------- الجلسة ----------
 async function enter(u) {
   if (window.__act) return;
+  LS.s("lq_in", u ? "1" : "0");
   if (!u) { S.user = null; $("#boot")?.remove(); return show(); }
   const op = opening();
   if (op) $("#boot")?.remove();
