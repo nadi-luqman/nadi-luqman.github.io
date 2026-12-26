@@ -6,6 +6,7 @@ import { dot, go, leave, modeSeg, page, onHash, render, setMode, swap } from "./
 import { fonts, im, sendCanvas, shrink } from "./image.js";
 import "./club.js";
 import "./plan.js";
+import "./hifz.js";
 import { compsDot, syncAll } from "./comps.js";
 import { DEFAULTS, ROLES, S, canLead, has, isStu, mgr, seeAll } from "./state.js";
 import { $, $$, addDays, byName, dm, esc, today } from "./util.js";

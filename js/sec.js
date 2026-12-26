@@ -6,7 +6,8 @@ import { CAME, DAYS, KIND, S, SST, ST, mgr, seeAll } from "./state.js";
 import { $, $$, D, addDays, alertsOf, buildMeets, byName, cnt, dayN, dm, esc, hm, inDays, meetList, mins, nextMeet, span, stamp, stats, toHM, today, uid, waLink } from "./util.js";
 import { ask, busy, check, empty, field, form, oops, seg, sheet, table, tag, toast, vals } from "./ui.js";
 import { dayBox, heroTop, recCard, taskList } from "./student.js";
-import { planOf, qForm, quranCard, weekOf, weekPlan } from "./plan.js";
+import { planOf, weekOf, weekPlan } from "./plan.js";
+import { QG, errT, hifzCtx, qForm, qName, qRows, qSheet, quranCard } from "./hifz.js";
 
 export async function mySections() {
   const A = await list("sections", where("staff", "array-contains", S.num), where("open", "==", true));
@@ -130,16 +131,19 @@ page("meet", "اللقاء", async (r, [sid, mid, tab], ctx) => {
   else if (!past) b.innerHTML = `<div class="card">${empty("يُفتح تسجيل الحضور يوم اللقاء.")}</div>`;
   else if (!R.length) b.innerHTML = `<div class="card">${empty("لا يوجد طلاب في الشعبة بعد.")}</div>`;
   else {
-    const a = Object.fromEntries(R.map(s => [s.num, s.r?.[mid] || ""]));
-    const row = s => { const v = a[s.num], q = v === "e" ? "p" : v === "b" ? "l" : v; return `<div class="ar" data-r="${s.num}"><div class="bt"><b class="b">${esc(s.name)}</b>${"pleb".includes(v || "-") ? `<label class="chk"><input type="checkbox" data-e ${"eb".includes(v || "-") ? "checked" : ""} ${ed ? "" : "disabled"}><span>غادر مبكراً</span></label>` : ""}</div><div class="at">${[["p", "حاضر"], ["l", "متأخر"], ["x", "بعذر"], ["a", "غائب"]].map(([k, l]) => `<button data-s="${k}" aria-pressed="${q === k}" ${ed ? "" : "disabled"}>${l}</button>`).join("")}</div></div>`; };
+    const X = ed ? await hifzCtx(sid, L.term) : null, a = Object.fromEntries(R.map(s => [s.num, s.r?.[mid] || ""]));
+    // تسميع هذا اليوم تحت اسم الطالب الحاضر
+    const rec = s => { const Q = qRows(s.q).filter(x => x.d === m.d).reverse(), on = ed && CAME(a[s.num]); return Q.length || on ? `<div class="qr">${Q.length ? `<button class="qt" data-qs aria-label="تسميع ${esc(s.name)}">${Q.map(x => `<span class="tag g-${x.g}">${esc(qName(x))}، ${QG[x.g]}${x.e === undefined ? "" : `، ${errT(x.e)}`}</span>`).join("")}</button>` : ""}${on ? `<button class="btn soft s" data-qn>${Q.length ? "تسميع آخر" : "تسميع"}</button>` : ""}</div>` : ""; };
+    const row = s => { const v = a[s.num], q = v === "e" ? "p" : v === "b" ? "l" : v; return `<div class="ar" data-r="${s.num}"><div class="bt"><b class="b">${esc(s.name)}</b>${"pleb".includes(v || "-") ? `<label class="chk"><input type="checkbox" data-e ${"eb".includes(v || "-") ? "checked" : ""} ${ed ? "" : "disabled"}><span>غادر مبكراً</span></label>` : ""}</div><div class="at">${[["p", "حاضر"], ["l", "متأخر"], ["x", "بعذر"], ["a", "غائب"]].map(([k, l]) => `<button data-s="${k}" aria-pressed="${q === k}" ${ed ? "" : "disabled"}>${l}</button>`).join("")}</div>${rec(s)}</div>`; };
     b.innerHTML = `<section class="card"><div class="bt" style="margin-bottom:8px"><span class="mut" id="ct"></span>${ed ? '<button class="btn soft s" id="all">الباقي حاضر</button>' : ""}</div><div id="rs">${R.map(row).join("")}</div></section>${ed ? '<button class="btn svb" id="sv">حفظ الحضور</button>' : ""}`;
     const ct = () => ($("#ct", b).textContent = `سُجّل ${Object.values(a).filter(Boolean).length} من ${R.length}`);
     ct();
     let dirty = false; ctx.guard(() => dirty);
     const redraw = n => { const e = $(`[data-r="${n}"]`, b), t = document.createElement("div"); t.innerHTML = row(R.find(s => s.num === n)); e.replaceWith(t.firstChild); ct(); };
     if (ed) {
+      $("#rs", b).addEventListener("click", e => { const q = e.target.closest("[data-qn],[data-qs]"); if (!q) return; const s = R.find(s => s.num === q.closest("[data-r]").dataset.r), up = () => redraw(s.num); "qn" in q.dataset ? qForm(sid, s, X, up, m.d) : qSheet(sid, s, true, X, up); });
       $("#rs", b).addEventListener("click", e => { const x = e.target.closest("[data-s]"); if (!x) return; const n = x.closest("[data-r]").dataset.r; a[n] = a[n] === x.dataset.s ? "" : x.dataset.s; dirty = true; redraw(n); });
-      $("#rs", b).addEventListener("change", e => { if (!("e" in e.target.dataset)) return; const n = e.target.closest("[data-r]").dataset.r, late = "lb".includes(a[n]); a[n] = e.target.checked ? (late ? "b" : "e") : late ? "l" : "p"; });
+      $("#rs", b).addEventListener("change", e => { if (!("e" in e.target.dataset)) return; const n = e.target.closest("[data-r]").dataset.r, late = "lb".includes(a[n]); a[n] = e.target.checked ? (late ? "b" : "e") : late ? "l" : "p"; dirty = true; });
       $("#all", b).onclick = () => R.forEach(s => !a[s.num] && ((a[s.num] = "p"), (dirty = true), redraw(s.num)));
       $("#sv", b).onclick = async e => {
         const left = R.filter(s => !a[s.num]).length, btn = e.currentTarget;
@@ -199,17 +203,17 @@ function topicsEditor(m, plan, save) {
 
 // ملف الطالب عند المشرف: الاسم والصف والهاتف فقط، مع حضوره وملاحظاته
 page("stu", "الطالب", async (r, [sid, num], ctx) => {
-  const L = await loadSec(sid), s = await get(`sections/${sid}/st/${num}`), notes = (await list(`sections/${sid}/notes`, where("num", "==", num))).sort((a, b) => b.d.localeCompare(a.d)), o = stats(s, L.meets), ed = can(L.sec);
+  const L = await loadSec(sid), s = await get(`sections/${sid}/st/${num}`), notes = (await list(`sections/${sid}/notes`, where("num", "==", num))).sort((a, b) => b.d.localeCompare(a.d)), o = stats(s, L.meets), ed = can(L.sec), X = await hifzCtx(sid, L.term);
   ctx.head(s.name, L.sec.name);
   const al = alertsOf(o);
   r.innerHTML = `${al.map(a => `<div class="al ${a[0]}">${ICONS.warn}<span>${a[1]}</span></div>`).join("")}
   <section class="card"><div class="bt"><div><div class="mut sm">الصف</div><b>${esc(s.grade || "—")}</b></div><div><div class="mut sm">هاتف التواصل</div><b><bdi>${esc(s.phone || "—")}</bdi></b></div></div>${s.phone ? `<div class="row"><a class="btn soft" href="tel:${esc(s.phone)}">${ICONS.phone}اتصال</a><a class="btn soft" target="_blank" rel="noopener" href="${esc(waLink(s.phone, al.length ? `السلام عليكم ورحمة الله\nنود التواصل معكم بخصوص ${s.name.split(" ")[0]}: ${al.map(a => a[1]).join("، ")}.\nنادي لقمان التربوي` : "السلام عليكم ورحمة الله\n"))}">${ICONS.wa}واتساب</a></div>` : ""}</section>
   ${recCard(o, L.meets, s)}
-  ${quranCard(s, ed ? '<button class="btn soft mt" id="aq">تسجيل تسميع</button>' : "")}
+  ${quranCard(s, ed ? '<button class="btn soft mt" id="aq">تسجيل تسميع</button>' : "", X.of(s), X.P)}
   <a class="btn soft" href="#report/${sid}/${num}">${ICONS.report}التقرير</a>
   <section class="card"><div class="bt"><h2>الملاحظات</h2>${ed ? '<button class="btn soft s" id="nn">إضافة</button>' : ""}</div>${notes.length ? `<ul class="ls">${notes.map(n => `<li><div class="gr"><div style="white-space:pre-line">${esc(n.t)}</div><small>${esc(n.byName)}، <bdi>${dm(n.d)}</bdi>، ${n.vis === "out" ? "يراها الأهل" : "داخلية"}</small></div>${ed && (mgr() || n.by === S.num) ? `<button class="link" data-dn="${n.id}">حذف</button>` : ""}</li>`).join("")}</ul>` : '<p class="mut mt">لا توجد ملاحظات.</p>'}</section>
   ${seeAll() ? `<a class="btn soft" href="#person/${num}">الملف الكامل</a>` : ""}`;
-  if (ed) $("#aq", r).onclick = () => qForm(`sections/${sid}/st/${num}`, s, ctx.again);
+  if (ed) $("#aq", r).onclick = () => qForm(sid, s, X, ctx.again);
   if (ed) $("#nn", r).onclick = () => form("ملاحظة على " + s.name.split(" ")[0], [{ k: "t", l: "الملاحظة", t: "area", req: 1 }, { k: "vis", l: "من يراها؟", t: "sel", req: 1, o: [["in", "داخلية: المشرف والإدارة"], ["out", "ظاهرة للطالب وأهله"]] }], async v => { await add(`sections/${sid}/notes`, { num, t: v.t, vis: v.vis, by: S.num, byName: S.me.name, d: today() }); toast("حُفظت الملاحظة"); ctx.again(); });
   $$("[data-dn]", r).forEach(b => (b.onclick = async () => (await ask("حذف هذه الملاحظة؟", "حذف")) && busy(b, async () => { await del(`sections/${sid}/notes/${b.dataset.dn}`); ctx.again(); })));
 });

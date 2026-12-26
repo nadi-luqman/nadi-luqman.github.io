@@ -1,12 +1,13 @@
 // خطة الفصل، ومتابعة الحفظ، والتقارير
-import { deleteField, get, list, set, upd, where } from "./fb.js";
+import { get, list, set, where } from "./fb.js";
 import { ICONS } from "./icons.js";
 import { page } from "./nav.js";
-import { CAME, KIND, QG, ST, SURAS, isStu, mgr } from "./state.js";
-import { $, $$, D, addDays, cnt, dayN, dm, dmy, esc, stats, today, uid, waLink, word } from "./util.js";
-import { ask, busy, empty, form, seg, sheet, tag, toast } from "./ui.js";
+import { CAME, KIND, ST, isStu, mgr } from "./state.js";
+import { $, $$, D, addDays, cnt, dayN, dm, dmy, esc, stats, today, waLink, word } from "./util.js";
+import { busy, empty, seg, tag, toast } from "./ui.js";
 import { taskList } from "./student.js";
 import { can, loadSec, roster } from "./sec.js";
+import { QG, QHEX, errT, gTag, hifzCtx, progHTML, qName, qRows } from "./hifz.js";
 import { reportImage } from "./image.js";
 
 // ---------- خطة الفصل: لكل أسبوع قيمة وسورة. خطة المدير عامة، ويعدّلها المشرف لشعبته ----------
@@ -32,35 +33,6 @@ export async function weekPlan(sec, term, d = today()) {
   return p.v || p.q ? p : null;
 }
 
-// ---------- متابعة الحفظ ----------
-const qRows = q => Object.entries(q || {}).map(([id, v]) => ({ id, ...v })).sort((a, b) => (b.d + b.id).localeCompare(a.d + a.id));
-const qName = x => `${/^(ص|ق)$/.test(x.s) ? "سورة " : ""}${x.s}${x.f ? `، الآيات ${x.f} إلى ${x.t}` : ""}`;
-const QC = { a: "ok", b: "", c: "warn" };
-export const quranCard = (st, more = "") => { const L = qRows(st?.q); return L.length || more ? `<section class="card"><div class="bt"><h2>الحفظ</h2>${L.length ? tag(cnt(L.length, "تسميع", "تسميعان", "تسميعات", "تسميعاً"), "ok") : ""}</div>${L.length ? `<ul class="ls">${L.map(x => `<li><div class="gr"><b class="b">${esc(qName(x))}</b><small><bdi>${dmy(x.d)}</bdi></small></div>${tag(QG[x.g], QC[x.g])}</li>`).join("")}</ul>` : '<p class="mut mt">لا يوجد تسميع بعد.</p>'}${more}</section>` : ""; };
-page("quran", "متابعة الحفظ", async (r, [sid], ctx) => {
-  const sec = await get("sections/" + sid), R = await roster(sid), ed = can(sec);
-  ctx.head("متابعة الحفظ", sec.name);
-  r.innerHTML = R.length ? `<section class="card">${R.map(s => { const x = qRows(s.q)[0]; return `<button class="lr" data-q="${s.num}"><div class="gr"><b>${esc(s.name)}</b><small>${x ? `${esc(qName(x))}، <bdi>${dm(x.d)}</bdi>` : "لا يوجد تسميع بعد"}</small></div>${x ? tag(QG[x.g], QC[x.g]) : ""}${ICONS.chev}</button>`; }).join("")}</section>` : `<div class="card">${empty("لا يوجد طلاب في الشعبة بعد.")}</div>`;
-  $$("[data-q]", r).forEach(b => (b.onclick = () => qSheet(sid, R.find(s => s.num === b.dataset.q), ed, ctx.again)));
-});
-function qSheet(sid, s, ed, after) {
-  const L = qRows(s.q), path = `sections/${sid}/st/${s.num}`;
-  sheet(s.name, `${L.length ? `<ul class="ls">${L.map(x => `<li><div class="gr"><b class="b">${esc(qName(x))}</b><small><bdi>${dmy(x.d)}</bdi></small></div>${tag(QG[x.g], QC[x.g])}${ed ? `<button class="link" data-dq="${x.id}">حذف</button>` : ""}</li>`).join("")}</ul>` : '<p class="mut">لا يوجد تسميع بعد.</p>'}${ed ? '<div class="row"><button class="btn" id="aq">تسجيل تسميع</button></div>' : ""}`, (w, close) => {
-    if (!ed) return;
-    $("#aq", w).onclick = () => { close(); qForm(path, s, after); };
-    $$("[data-dq]", w).forEach(b => (b.onclick = async () => (await ask("حذف هذا التسميع؟", "حذف")) && busy(b, async () => { await upd(path, { ["q." + b.dataset.dq]: deleteField(), last: "" }); close(); after(); })));
-  });
-}
-export function qForm(path, s, after) {
-  const last = qRows(s.q)[0], w = form("تسميع " + s.name.split(" ")[0], [{ k: "s", l: "السورة", t: "sel", req: 1, v: last?.s || "النبأ", o: SURAS }, { k: "f", l: "من آية", t: "num", v: last?.t ? last.t + 1 : "", half: 1 }, { k: "t", l: "إلى آية", t: "num", v: "", half: 1 }, { k: "g", l: "المستوى", t: "sel", req: 1, o: Object.entries(QG), half: 1 }, { k: "d", l: "التاريخ", t: "date", req: 1, v: today(), half: 1 }], async v => {
-    if (!v.t && !v.f) { v.f = v.t = 0; }
-    if (v.f && !v.t || !v.f && v.t || v.t < v.f) return toast("اكتب الآيتين معاً، أو اتركهما فارغتين للسورة كاملة", true), false;
-    await upd(path, { ["q." + uid()]: { s: v.s, g: v.g, d: v.d, ...(v.f ? { f: Math.floor(v.f), t: Math.floor(v.t) } : {}) }, last: "" }); toast("سُجّل التسميع"); after();
-  }).w;
-  $("#f-s", w).addEventListener("change", () => { $("#f-f", w).value = $("#f-t", w).value = ""; });
-  $(".fs", w).insertAdjacentHTML("beforeend", '<p class="mut sm">اترك الآيات فارغة إذا سمّع السورة كاملة.</p>');
-}
-
 // ---------- التقارير: أسبوعي وشهري وللفصل، للطالب وللشعبة ----------
 let RK = "w", RD = "";
 const MN = ["كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران", "تموز", "آب", "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول"];
@@ -74,7 +46,7 @@ const inR = (d, g) => d >= g.a && d <= g.z, pc = p => (p == null ? "—" : Math.
 const line = (s, M, T, g) => { const m = M.filter(x => inR(x.d, g) && !x.off), k = T.filter(x => inR(x.due, g) && (!x.to?.length || x.to.includes(s.num))), o = stats(s, m); return { m, k, o, ok: k.filter(x => s.k?.[x.id] === "ok").length, q: qRows(s.q).filter(x => inR(x.d, g)).reverse() }; };
 page("report", "التقرير", async (r, [sid, num], ctx) => {
   const { sec, term, meets } = await loadSec(sid), one = num && num !== "all";
-  const [tk, R, N] = await Promise.all([get(`sections/${sid}/x/tasks`), one ? get(`sections/${sid}/st/${num}`).then(x => [x]) : roster(sid), one ? list(`sections/${sid}/notes`, where("num", "==", num), where("vis", "==", "out")) : []]);
+  const X = one && RK === "t" ? await hifzCtx(sid, term) : null, [tk, R, N] = await Promise.all([get(`sections/${sid}/x/tasks`), one ? get(`sections/${sid}/st/${num}`).then(x => [x]) : roster(sid), one ? list(`sections/${sid}/notes`, where("num", "==", num), where("vis", "==", "out")) : []]);
   const T = taskList(tk), end = today() < term.to ? today() : term.to;
   RD ||= end; if (RD > term.to || RD < term.from) RD = end < term.from ? term.from : end;
   const g = range(RK, RD, term);
@@ -82,17 +54,17 @@ page("report", "التقرير", async (r, [sid, num], ctx) => {
   const nav = `${seg([["w", "أسبوعي"], ["m", "شهري"], ["t", "الفصل"]], RK)}${RK === "t" ? "" : `<div class="card bt" style="padding:8px 10px"><button class="btn soft s" id="pv" ${g.a <= term.from ? "disabled" : ""}>السابق</button><b style="text-align:center">${esc(g.l)}</b><button class="btn soft s" id="nx" ${g.z >= end ? "disabled" : ""}>التالي</button></div>`}`;
   let img, wa = "";
   if (one) {
-    const s = R[0], { m, k, o, ok, q } = line(s, meets, T, g), M = m.filter(x => s.r?.[x.id]), notes = N.filter(n => inR(n.d, g)).sort((a, b) => a.d.localeCompare(b.d));
+    const s = R[0], { m, k, o, ok, q } = line(s, meets, T, g), M = m.filter(x => s.r?.[x.id]), H = X?.of(s), notes = N.filter(n => inR(n.d, g)).sort((a, b) => a.d.localeCompare(b.d));
     const list1 = (t, l) => (l.length ? `<section class="card"><h2>${t}</h2><ul class="ls">${l.join("")}</ul></section>` : "");
     r.innerHTML = `${nav}<section class="card"><div class="bt"><h2>${esc(s.name)}</h2>${tag(word(o.pct), "ok")}</div><div class="k3"><div><b>${o.came} من ${o.n}</b><span>حضور</span></div><div><b>${ok} من ${k.length}</b><span>مهام معتمدة</span></div><div><b>${q.length}</b><span>تسميع</span></div></div></section>
     ${list1("اللقاءات", M.map(x => `<li><div class="gr">${dayN(x.d)} <bdi>${dm(x.d)}</bdi><small>${KIND[x.k]}${x.tp?.length ? "، " + esc(x.tp.map(y => y.n).join("، ")) : ""}</small></div>${tag(ST[s.r[x.id]], CAME(s.r[x.id]) ? (s.r[x.id] === "p" ? "ok" : "warn") : s.r[x.id] === "x" ? "warn" : "bad")}</li>`))}
     ${list1("المهام", k.map(x => `<li><div class="gr">${esc(x.n)}</div>${s.k?.[x.id] === "ok" ? tag("معتمدة", "ok") : s.k?.[x.id] ? tag("بانتظار الاعتماد", "warn") : tag(x.due < today() ? "لم تُنجز" : "جارية", x.due < today() ? "bad" : "")}</li>`))}
-    ${list1("الحفظ", q.map(x => `<li><div class="gr">${esc(qName(x))}</div>${tag(QG[x.g], QC[x.g])}</li>`))}
+    ${list1("الحفظ", q.map(x => `<li><div class="gr">${esc(qName(x))}${x.e === undefined ? "" : `<small>${errT(x.e)}</small>`}</div>${gTag(x)}</li>`))}${H?.n ? `<section class="card"><h2>المطلوب من الحفظ</h2>${progHTML(H)}</section>` : ""}
     ${list1("ملاحظات المشرف", notes.map(n => `<li><div class="gr" style="white-space:pre-line">${esc(n.t)}</div></li>`))}
     ${M.length || k.length || q.length || notes.length ? "" : `<div class="card">${empty("لا توجد سجلات في هذه المدة.")}</div>`}
     <button class="btn" id="im">${ICONS.share}مشاركة التقرير كصورة</button>${!isStu() && s.phone ? `<a class="btn soft" id="wa" target="_blank" rel="noopener">${ICONS.wa}إرسال ملخص بالواتساب</a>` : ""}`;
-    img = () => reportImage(s.name, `${g.l}، ${sec.name}`, [{ h: "الملخص", l: [["الحضور", `${o.came} من ${o.n}`], ["المهام المعتمدة", `${ok} من ${k.length}`], ["التسميع", String(q.length)]] }, ...(M.length ? [{ h: "اللقاءات", l: M.map(x => [`${dayN(x.d)} ${dm(x.d)}، ${KIND[x.k]}`, ST[s.r[x.id]], s.r[x.id] === "a" ? "#a83226" : "#24594a"]) }] : []), ...(k.length ? [{ h: "المهام", l: k.map(x => [x.n, s.k?.[x.id] === "ok" ? "معتمدة" : "لم تُعتمد"]) }] : []), ...(q.length ? [{ h: "الحفظ", l: q.map(x => [qName(x), QG[x.g]]) }] : []), ...(notes.length ? [{ h: "ملاحظات المشرف", l: notes.map(n => [n.t, ""]) }] : [])], `luqman-report-${num}.png`);
-    wa = waLink(s.phone || "", `السلام عليكم ورحمة الله\nتقرير ${s.name.split(" ")[0]} في نادي لقمان التربوي، ${g.l}:\nالحضور: ${o.came} من ${o.n}\nالمهام المعتمدة: ${ok} من ${k.length}${q.length ? `\nالحفظ: ${q.map(x => `${qName(x)} (${QG[x.g]})`).join("، ")}` : ""}${notes.length ? `\nملاحظات المشرف: ${notes.map(n => n.t).join("، ")}` : ""}\nنشكر لكم متابعتكم.`);
+    img = () => reportImage(s.name, `${g.l}، ${sec.name}`, [{ h: "الملخص", l: [["الحضور", `${o.came} من ${o.n}`], ["المهام المعتمدة", `${ok} من ${k.length}`], ["التسميع", String(q.length)]] }, ...(M.length ? [{ h: "اللقاءات", l: M.map(x => [`${dayN(x.d)} ${dm(x.d)}، ${KIND[x.k]}`, ST[s.r[x.id]], s.r[x.id] === "a" ? "#a83226" : "#24594a"]) }] : []), ...(k.length ? [{ h: "المهام", l: k.map(x => [x.n, s.k?.[x.id] === "ok" ? "معتمدة" : "لم تُعتمد"]) }] : []), ...(q.length ? [{ h: "الحفظ", l: [...(H?.n ? [["أنجز من المطلوب", `${H.done} من ${H.n}`]] : []), ...q.map(x => [qName(x) + (x.e === undefined ? "" : `، ${errT(x.e)}`), QG[x.g], QHEX[x.g]])] }] : []), ...(notes.length ? [{ h: "ملاحظات المشرف", l: notes.map(n => [n.t, ""]) }] : [])], `luqman-report-${num}.png`);
+    wa = waLink(s.phone || "", `السلام عليكم ورحمة الله\nتقرير ${s.name.split(" ")[0]} في نادي لقمان التربوي، ${g.l}:\nالحضور: ${o.came} من ${o.n}\nالمهام المعتمدة: ${ok} من ${k.length}${q.length ? `\nالحفظ: ${q.map(x => `${qName(x)} (${QG[x.g]}${x.e === undefined ? "" : `، ${errT(x.e)}`})`).join("، ")}` : ""}${notes.length ? `\nملاحظات المشرف: ${notes.map(n => n.t).join("، ")}` : ""}\nنشكر لكم متابعتكم.`);
     if ($("#wa", r)) $("#wa", r).href = wa;
   } else {
     const L = R.map(s => ({ s, ...line(s, meets, T, g) })), M = meets.filter(x => inR(x.d, g) && !x.off), done = M.filter(x => x.done).length, B = L.reduce((a, x) => [a[0] + x.o.came, a[1] + x.o.base, a[2] + x.ok, a[3] + x.k.length, a[4] + x.q.length], [0, 0, 0, 0, 0]), div = (a, b) => pc(b ? a / b : null), rows = L.map(x => [x.s.name, pc(x.o.pct), `${x.ok}/${x.k.length}`, x.q.length]);

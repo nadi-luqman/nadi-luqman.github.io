@@ -6,7 +6,8 @@ import { dot, page } from "./nav.js";
 import { KIND, S, ST } from "./state.js";
 import { $, $$, alertsOf, dayN, dm, esc, feeInfo, inDays, meetList, money, nextMeet, span, stamp, stats, today, word } from "./util.js";
 import { busy, empty, form, oops, tag, toast } from "./ui.js";
-import { quranCard, weekPlan } from "./plan.js";
+import { weekPlan } from "./plan.js";
+import { hifzCtx, quranCard } from "./hifz.js";
 import { honorCard } from "./club.js";
 import { homeComps } from "./comps.js";
 export const heroTop = (t, s) => `<div class="hh"><div><h2>${esc(t)}</h2><p>${s}</p></div></div>`;
@@ -61,8 +62,8 @@ export const feeCard = f => {
 };
 page("rec", "سجلي", async r => {
   const [L, fees, pays, notes] = await Promise.all([load(), list("fees", where("num", "==", S.num)), list("pays", where("num", "==", S.num)), S.me.sec ? list(`sections/${S.me.sec}/notes`, where("num", "==", S.num), where("vis", "==", "out")) : []]);
-  const f = fees.sort((a, b) => b.term.localeCompare(a.term));
-  r.innerHTML = `${L.sec ? recCard(L.o, L.meets, L.st) : `<div class="card">${empty("لا يوجد سجل بعد.")}</div>`}${L.sec ? `${quranCard(L.st)}<a class="btn soft" href="#report/${S.me.sec}/${S.num}">${ICONS.report}تقرير الأسبوع والشهر</a>` : ""}${f.map(feeCard).join("")}
+  const X = L.sec ? await hifzCtx(S.me.sec, S.term) : null, f = fees.sort((a, b) => b.term.localeCompare(a.term));
+  r.innerHTML = `${L.sec ? recCard(L.o, L.meets, L.st) : `<div class="card">${empty("لا يوجد سجل بعد.")}</div>`}${L.sec ? `${quranCard(L.st, "", X.of(L.st), X.P)}<a class="btn soft" href="#report/${S.me.sec}/${S.num}">${ICONS.report}تقرير الأسبوع والشهر</a>` : ""}${f.map(feeCard).join("")}
   ${pays.length ? `<section class="card"><h2>الدفعات المسجّلة</h2><ul class="ls">${pays.sort((a, b) => b.d.localeCompare(a.d)).map(p => `<li><div class="gr">${dayN(p.d)} <bdi>${dm(p.d)}</bdi></div><b><bdi>${money(p.a)}</bdi></b></li>`).join("")}</ul></section>` : ""}
   ${L.tasks?.length ? `<section class="card"><h2>المهام</h2><ul class="ls">${L.tasks.slice().reverse().map(k => { const s = L.st?.k?.[k.id]; return `<li><div class="gr">${esc(k.n)}<small>حتى <bdi>${dm(k.due)}</bdi></small></div>${s === "ok" ? tag("معتمدة", "ok") : s ? tag("بانتظار الاعتماد", "warn") : tag(k.due < today() ? "لم تُنجز" : "جارية", k.due < today() ? "bad" : "")}</li>`; }).join("")}</ul></section>` : ""}
   ${notes.length ? `<section class="card"><h2>ملاحظات المشرف</h2><ul class="ls">${notes.sort((a, b) => b.d.localeCompare(a.d)).map(n => `<li><div class="gr">${esc(n.t)}<small>${esc(n.byName)}، <bdi>${dm(n.d)}</bdi></small></div></li>`).join("")}</ul></section>` : ""}`;
