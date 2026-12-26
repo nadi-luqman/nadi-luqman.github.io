@@ -44,8 +44,8 @@ async function mediaHome() {
 // أقرب نشاط خلال أسبوع: يظهر موعده على أيقونة الأنشطة
 const nearAct = async () => { const t = today(), a = (await list("acts").catch(() => [])).filter(x => x.d >= t && x.d <= addDays(t, 7) && ["open", "shut"].includes(x.st)).sort((x, y) => x.d.localeCompare(y.d))[0]; return a ? (a.d === t ? "اليوم" : a.d === addDays(t, 1) ? "غداً" : dayN(a.d)) : ""; };
 // سطر العضو وزر بطاقته، وتحته اختصارات الدور. في الكمبيوتر تكفي القائمة الجانبية عن الاختصارات
-async function strip(mine) {
-  const L = shorts(mine), near = L.length ? await nearAct() : "", role = (S.me.roles || []).map(x => ROLES[x]?.[0]).concat(mine ? "مشرف" : []).filter(Boolean).join("، ") || "مشرف";
+async function strip(mine, own) {
+  const L = shorts(mine), near = L.length ? await nearAct() : "", role = (S.me.roles || []).map(x => ROLES[x]?.[0]).concat(mine ? (own ? "مشرف" : "مشرف بديل") : []).filter(Boolean).join("، ") || "مشرف";
   S.dots.acts = !!near;
   return `<section class="card idc"><div class="idr"><div class="gr"><b><bdi>${S.num}</bdi></b><small>${esc(role)}</small></div><button class="btn soft s" data-card>${ICONS.card}بطاقتي</button></div>${L.length ? `<nav class="scs ${L.length < 3 ? "few" : ""}" aria-label="اختصارات">${L.map(([k, t, ic, h]) => `<a href="#${h}" data-t="${k}"><i>${ICONS[ic]}</i><span>${t}${k === "acts" && near ? `<small>${near}</small>` : ""}</span></a>`).join("")}</nav>` : ""}</section>`;
 }
@@ -53,7 +53,7 @@ page("home", "الرئيسية", async (r, _, ctx) => {
   if (isStu()) return studentHome(r, ctx);
   const secs = await mySections();
   ctx.head("أهلاً " + S.me.name.split(" ")[0], new Date().getHours() < 12 ? "صباح الخير" : "مساء الخير");
-  const D = {}, [st, [run, own2], ...P] = await Promise.all([strip(secs.length), secs.length ? supCards(secs, D) : ["", ""], seeAll() ? leadHome() : secs.length ? staffHomeComps(secs) : "", !seeAll() && has("reg") ? regHome() : "", !seeAll() && has("finance") ? finHome() : "", isMedia() || (!seeAll() && has("media")) ? mediaHome() : ""]);
+  const D = {}, [st, [run, own2], ...P] = await Promise.all([strip(secs.length, secs.some(s => (s.staff || []).includes(S.num))), secs.length ? supCards(secs, D) : ["", ""], seeAll() ? leadHome() : secs.length ? staffHomeComps(secs) : "", !seeAll() && has("reg") ? regHome() : "", !seeAll() && has("finance") ? finHome() : "", isMedia() || (!seeAll() && has("media")) ? mediaHome() : ""]);
   const own = secs.length && S.term && !seeAll() ? '<a class="btn soft" href="#mine">التزامي كمشرف</a>' : "";
   r.innerHTML = run + st + (own2 + P.join("") + own || `<div class="card">${empty("لم تُسند إليك شعبة بعد.")}</div>`);
   setTimeout(dot);
