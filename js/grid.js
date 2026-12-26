@@ -5,7 +5,8 @@ import { page, wide } from "./nav.js";
 import { CAME, KIND, S, SST, ST, mgr, seeAll } from "./state.js";
 import { $, $$, byName, cnt, dayN, dm, esc, meetList, today } from "./util.js";
 import { ask, busy, empty, oops, tag, toast } from "./ui.js";
-import { can, loadSec, roster, subForm } from "./sec.js";
+import { loadSec, roster, subForm } from "./sec.js";
+import { bindFix, fixBar, fx, work } from "./fix.js";
 const TONE = { p: "ok", l: "wa", e: "wa", b: "wa", x: "wa", a: "no" }, PER = 8;
 const shut = () => $$(".pop").forEach(x => x.remove());
 addEventListener("keydown", e => e.key === "Escape" && shut());
@@ -80,14 +81,14 @@ page("supatt", "حضور المشرفين", async (r, [tid], ctx) => {
 
 // ---------- حضور طلاب الشعبة كلها ----------
 page("grid", "جدول الحضور", async (r, [sid], ctx) => {
-  const L = await loadSec(sid), { sec } = L, R = await roster(sid), ed = can(sec), C = L.meets.filter(m => !m.off && m.d <= today()), att = Object.fromEntries(R.map(s => [s.num, { ...s.r }])), path = `sections/${sid}/x/meets`;
+  const L = await loadSec(sid), { sec } = L, R = await roster(sid), ed = work(sec), C = L.meets.filter(m => !m.off && m.d <= today()), att = Object.fromEntries(R.map(s => [s.num, { ...s.r }])), path = `sections/${sid}/x/meets`;
   ctx.head("جدول الحضور", sec.name);
   if (!R.length || !C.length) { r.innerHTML = `<div class="card">${empty(R.length ? "لم يحن أول لقاء بعد." : "لا يوجد طلاب في الشعبة بعد.")}</div>`; return; }
   const rows = R.map(s => ({ id: s.num, name: s.name, sub: s.grade ? "الصف " + s.grade : "" })), val = (w, c) => att[w.id][c.id] || "";
   // يُعدّ اللقاء مسجّلاً عند اكتمال كل طلابه
   const fin = c => (!c.done && rows.every(w => val(w, c)) ? ((c.done = true), [["upd", path, { [`m.${c.id}.done`]: true, ...(c.savedOn ? {} : { [`m.${c.id}.savedOn`]: today() }) }]]) : []);
-  const op = (w, c, v) => ["upd", `sections/${sid}/st/${w.id}`, { ["r." + c.id]: v, last: c.id }];
+  const op = (w, c, v, z) => ["upd", `sections/${sid}/st/${w.id}`, { ["r." + c.id]: v, last: c.id, ...z }], why = c => fx(sec, "att", c.id, `${dayN(c.d)} ${dm(c.d)}`);
   const sum = w => { const V = C.map(c => val(w, c)).filter(Boolean), k = V.filter(CAME).length; return V.length ? `<b>${k}</b> من ${V.length}` : "—"; };
-  r.innerHTML = '<div id="g"></div>';
-  grid($("#g", r), { head: "الطالب", rows, cols: C, val, ed, sum, st: ST, link: w => `stu/${sid}/${w.id}`, set: (w, c, v) => { att[w.id][c.id] = v; return batch([op(w, c, v), ...fin(c)]); }, back: (w, c, v) => (att[w.id][c.id] = v), all: async c => { const l = rows.filter(w => !val(w, c)); l.forEach(w => (att[w.id][c.id] = "p")); await batch([...l.map(w => op(w, c, "p")), ...fin(c)]); }, legend: ed ? "اضغط الخانة لاختيار الحالة. يُحفظ كل تغيير فوراً." : "للاطلاع فقط." });
+  r.innerHTML = fixBar(sec) + '<div id="g"></div>'; bindFix(r, sec, ctx.again);
+  grid($("#g", r), { head: "الطالب", rows, cols: C, val, ed, sum, st: ST, link: w => `stu/${sid}/${w.id}`, set: (w, c, v) => { att[w.id][c.id] = v; return why(c).then(z => batch([op(w, c, v, z), ...fin(c)])); }, back: (w, c, v) => (att[w.id][c.id] = v), all: async c => { const l = rows.filter(w => !val(w, c)); l.forEach(w => (att[w.id][c.id] = "p")); const z = await why(c); await batch([...l.map(w => op(w, c, "p", z)), ...fin(c)]); }, legend: ed ? "اضغط الخانة لاختيار الحالة. يُحفظ كل تغيير فوراً." : "للاطلاع فقط." });
 });

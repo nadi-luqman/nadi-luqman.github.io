@@ -6,6 +6,7 @@ import { S, SURAS, isStu, mgr } from "./state.js";
 import { $, $$, byName, cnt, dm, dmy, en, esc, today, uid } from "./util.js";
 import { ask, busy, empty, sheet, table, toast } from "./ui.js";
 import { can, roster, termOf } from "./sec.js";
+import { bindFix, fixBar, fx, work } from "./fix.js";
 import { planOf, weekOf } from "./plan.js";
 
 // عدد آيات كل سورة بترتيب المصحف (6236 آية)
@@ -70,7 +71,7 @@ function nextOf(q0, L, now, term) {
   if (all) { if (all.t && all.t < ayat(all.s)) return [all.s, all.t + 1]; const i = SURAS.indexOf(all.s); return [SURAS[Math.min(i + 1, SURAS.length - 1)], 1]; }
   return ["النبأ", 1];
 }
-const ctxOf = async (sid, term) => { const [need, P] = await Promise.all([needOf(sid, term), planSuras(sid, term)]); return { need, P, lim: lim(term), term, of: s => progress(inTerm(s?.q, term), need) }; };
+const ctxOf = async (sid, term, sec) => { const [need, P] = await Promise.all([needOf(sid, term), planSuras(sid, term)]); return { sec, need, P, lim: lim(term), term, of: s => progress(inTerm(s?.q, term), need) }; };
 export { ctxOf as hifzCtx };
 export function qForm(sid, s, X, after, d = today()) {
   const path = `sections/${sid}/st/${s.num}`;
@@ -97,7 +98,7 @@ export function qForm(sid, s, X, after, d = today()) {
     if (z > n) { t.focus(); toast(`عدد آيات سورة ${sel.value} هو ${n}`, true); return false; }
     if (!day || day > today()) { toast("راجع التاريخ", true); return false; }
     const id = uid(), v = { s: sel.value, f: a, t: z, e, g, d: day };
-    await upd(path, { ["q." + id]: v, last: "" }); s.q = { ...s.q, [id]: v }; saved++;
+    await upd(path, { ["q." + id]: v, last: "", ...(await fx(X.sec, "q", s.num, s.name)) }); s.q = { ...s.q, [id]: v }; saved++;
     toast("سُجّل التسميع"); return true;
   };
   $("[data-ok]", w).onclick = ev => busy(ev.currentTarget, async () => { if (await save()) { close(); } });
@@ -111,13 +112,14 @@ export function qSheet(sid, s, ed, X, after) {
   sheet(s.name, `${progHTML(X.of(s), X.P)}${L.length ? `<ul class="ls">${L.map(x => `<li><div class="gr"><b class="b">${esc(qName(x))}</b><small><bdi>${dmy(x.d)}</bdi>${x.e === undefined ? "" : "، " + errT(x.e)}</small></div>${gTag(x)}${ed ? `<button class="link" data-dq="${x.id}">حذف</button>` : ""}</li>`).join("")}</ul>` : '<p class="mut">لا يوجد تسميع بعد.</p>'}${ed ? '<div class="row"><button class="btn" id="aq">تسجيل تسميع</button></div>' : ""}`, (w, close) => {
     if (!ed) return;
     $("#aq", w).onclick = () => { close(); qForm(sid, s, X, after); };
-    $$("[data-dq]", w).forEach(b => (b.onclick = async () => (await ask("حذف هذا التسميع؟", "حذف")) && busy(b, async () => { await upd(path, { ["q." + b.dataset.dq]: deleteField(), last: "" }); s.q = { ...s.q }; delete s.q[b.dataset.dq]; close(); after(); })));
+    $$("[data-dq]", w).forEach(b => (b.onclick = async () => (await ask("حذف هذا التسميع؟", "حذف")) && busy(b, async () => { await upd(path, { ["q." + b.dataset.dq]: deleteField(), last: "", ...(await fx(X.sec, "q", s.num, s.name)) }); s.q = { ...s.q }; delete s.q[b.dataset.dq]; close(); after(); })));
   });
 }
 page("quran", "متابعة الحفظ", async (r, [sid], ctx) => {
-  const sec = await get("sections/" + sid), term = await termOf(sec), [R, X] = await Promise.all([roster(sid), ctxOf(sid, term)]), ed = can(sec);
+  const sec = await get("sections/" + sid), term = await termOf(sec), [R, X] = await Promise.all([roster(sid), ctxOf(sid, term, sec)]), ed = work(sec);
   ctx.head("متابعة الحفظ", sec.name);
-  r.innerHTML = `<a class="btn soft" href="#hifz/${sec.term}/${sid}">${ICONS.plan}المطلوب للفصل${X.need.length ? `: ${cnt(X.need.length, "سورة", "سورتان", "سور", "سورة").replace("سورة واحد", "سورة واحدة")}` : ""}</a>${R.length ? `<section class="card">${R.map(s => { const x = qRows(s.q)[0], H = X.of(s); return `<button class="lr" data-q="${s.num}"><div class="gr"><b>${esc(s.name)}</b><small>${x ? `${esc(qName(x))}، <bdi>${dm(x.d)}</bdi>${x.e === undefined ? "" : "، " + errT(x.e)}` : "لا يوجد تسميع بعد"}</small>${H.n ? `<div class="bar"><i style="width:${Math.round(H.pct * 100)}%"></i></div><small>أنجز ${H.done} من ${H.n}${H.more.length ? "، وزيادة" : ""}</small>` : ""}</div>${x ? gTag(x) : ""}${ICONS.chev}</button>`; }).join("")}</section>` : `<div class="card">${empty("لا يوجد طلاب في الشعبة بعد.")}</div>`}`;
+  r.innerHTML = `${fixBar(sec)}<a class="btn soft" href="#hifz/${sec.term}/${sid}">${ICONS.plan}المطلوب للفصل${X.need.length ? `: ${cnt(X.need.length, "سورة", "سورتان", "سور", "سورة").replace("سورة واحد", "سورة واحدة")}` : ""}</a>${R.length ? `<section class="card">${R.map(s => { const x = qRows(s.q)[0], H = X.of(s); return `<button class="lr" data-q="${s.num}"><div class="gr"><b>${esc(s.name)}</b><small>${x ? `${esc(qName(x))}، <bdi>${dm(x.d)}</bdi>${x.e === undefined ? "" : "، " + errT(x.e)}` : "لا يوجد تسميع بعد"}</small>${H.n ? `<div class="bar"><i style="width:${Math.round(H.pct * 100)}%"></i></div><small>أنجز ${H.done} من ${H.n}${H.more.length ? "، وزيادة" : ""}</small>` : ""}</div>${x ? gTag(x) : ""}${ICONS.chev}</button>`; }).join("")}</section>` : `<div class="card">${empty("لا يوجد طلاب في الشعبة بعد.")}</div>`}`;
+  bindFix(r, sec, ctx.again);
   $$("[data-q]", r).forEach(b => (b.onclick = () => qSheet(sid, R.find(s => s.num === b.dataset.q), ed, X, ctx.again)));
 });
 

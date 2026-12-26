@@ -7,6 +7,9 @@ export const isStu = () => S.me?.type === "stu";
 export const mgr = () => has("manager");
 export const seeAll = () => mgr() || R().includes("owner");
 export const viewer = () => seeAll() && !mgr();
+export const isMedia = () => R().includes("media"); // قرار التصوير للإعلام وحده
+// الدور الأعلى يحدد الشريط السفلي والاختصارات والجولة
+export const roleOf = () => (isStu() ? "stu" : mgr() ? "mgr" : seeAll() ? "owner" : has("finance") ? "fin" : has("reg") ? "reg" : has("media") ? "media" : "sup");
 export const canLead = () => R().length > 0;
 export const ROLES = {
   admin: ["مدير النظام", "كل الصلاحيات والأدوار والإعدادات"],

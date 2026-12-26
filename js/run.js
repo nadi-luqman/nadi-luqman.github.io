@@ -3,19 +3,19 @@
 import { deleteField, get, list, set, upd, where } from "./fb.js";
 import { ICONS } from "./icons.js";
 import { page } from "./nav.js";
-import { KIND, S, has, mgr, seeAll } from "./state.js";
+import { KIND, S, isMedia, mgr } from "./state.js";
 import { $, $$, addDays, byName, cnt, dayN, dm, esc, hm, inDays, meetList, mins, span, toHM, today } from "./util.js";
 import { busy, empty, form, oops, tag, toast } from "./ui.js";
 import { whereH } from "./student.js";
-import { can } from "./sec.js";
+import { fx, work } from "./fix.js";
 
 export const keyOf = (x, i) => x.i || "k" + i; // المحاور القديمة بلا معرّف تُعرف بترتيبها
 const now = () => new Date().toTimeString().slice(0, 5), doc = (sid, d) => get(`sections/${sid}/x/${d}`).catch(() => null);
 // كتابة حقل داخل مستند قد لا يكون موجوداً بعد
-const put = async (sid, d, have, mid, key, v) => { const p = `sections/${sid}/x/${d}`; if (have) await upd(p, { [`m.${mid}.${key}`]: v === null ? deleteField() : v }); else await set(p, { m: v === null ? {} : { [mid]: { [key]: v } } }); };
+const put = async (sid, d, have, mid, key, v, more = {}) => { const p = `sections/${sid}/x/${d}`; if (have) await upd(p, { [`m.${mid}.${key}`]: v === null ? deleteField() : v, ...more }); else await set(p, { m: v === null ? {} : { [mid]: { [key]: v } }, ...more }); };
 const over = m => m.d < today() || (m.d === today() && now() > m.t);
-// التشيك متاح يوم اللقاء واليوم الذي يليه، ثم للمدير فقط
-const open = (sec, m) => can(sec) && m.d <= today() && (mgr() || addDays(m.d, 1) >= today());
+// التشيك لمشرف الشعبة يوم اللقاء واليوم الذي يليه، وبعدها للمدير بوضع التصحيح
+const open = (sec, m) => work(sec) && m.d <= today() && (mgr() || addDays(m.d, 1) >= today());
 export async function runData(sid) { const [run, photo, shoot] = await Promise.all([doc(sid, "run"), doc(sid, "photo"), doc(sid, "shoot")]); return { run, photo, shoot }; }
 // ما نُفّذ من محاور اللقاءات الماضية
 export const runRate = (M, run) => { let n = 0, ok = 0; for (const m of M) (m.tp || []).forEach((x, i) => { n++; if (run?.m?.[m.id]?.[keyOf(x, i)]?.ok) ok++; }); return { n, ok }; };
@@ -31,7 +31,7 @@ export function runCard(sec, m, X, title) {
 // secs: {[sid]: {sec, meets, X}}
 export function bindRun(root, secs, again) {
   const at = b => { const [sid, mid] = b.closest("[data-run]").dataset.run.split("|"), g = secs[sid], m = g.meets.find(x => x.id === mid); return { sid, mid, g, m, R: ((g.X.run ||= null), g.X.run?.m?.[mid] || {}) }; };
-  const save = async (o, key, v) => { await put(o.sid, "run", o.g.X.run, o.mid, key, v); const r = (o.g.X.run ||= { m: {} }); ((r.m ||= {})[o.mid] ||= {})[key] = v; };
+  const save = async (o, key, v) => { await put(o.sid, "run", o.g.X.run, o.mid, key, v, await fx(o.g.sec, "run", o.mid, `${dayN(o.m.d)} ${dm(o.m.d)}`)); const r = (o.g.X.run ||= { m: {} }); ((r.m ||= {})[o.mid] ||= {})[key] = v; };
   root.addEventListener("click", async e => {
     const c = e.target.closest("[data-ck]"), w = e.target.closest("[data-why]"), v = e.target.closest("[data-mvn]");
     if (c && !c.disabled) {
@@ -75,7 +75,7 @@ const chT = (l, m) => (m.off ? "أُلغي اللقاء" : l.gone ? "حذف ال
 page("shoot", "جدول التصوير", async (r, [tid], ctx) => {
   const t = tid ? await get("terms/" + tid) : S.term;
   if (!t) { r.innerHTML = `<div class="card">${empty("لا يوجد فصل جارٍ.")}</div>`; return; }
-  const ed = t.st === "open" && (has("media") || mgr()), G = await shootData(t), first = weekA(t.from), lastW = weekA(t.to), cur = weekA(today() < t.from ? t.from : today() > t.to ? t.to : today());
+  const ed = t.st === "open" && isMedia(), G = await shootData(t), first = weekA(t.from), lastW = weekA(t.to), cur = weekA(today() < t.from ? t.from : today() > t.to ? t.to : today());
   // إن انتهت لقاءات هذا الأسبوع يُفتح أسبوع اللقاء القادم
   const nx = G.flatMap(g => g.meets.filter(m => !m.off && m.d >= today()).map(m => m.d)).sort()[0];
   if (!W0 || W0 < first || W0 > lastW) W0 = nx && weekA(nx) > cur ? weekA(nx) : cur;

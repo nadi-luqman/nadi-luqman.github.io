@@ -2,9 +2,10 @@
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { auth, batch, get, newRef, serverTimestamp } from "./fb.js";
 import { GRADES, IDK } from "./state.js";
+import { cardData, cardHTML } from "./card.js";
 import { $, $$, actKey, appKey, emailFor, esc, normId, pad4 } from "./util.js";
 import { busy, check, dobShow, field, toast, vals } from "./ui.js";
-const { ENG, HTML, calm, play, done, quick } = window.__st; // اللقطة في stage.js
+const { HTML, calm, play, done, quick } = window.__st; // اللقطة في stage.js
 const EYE = '<svg viewBox="0 0 24 24"><path d="M2 12s3.500-7 10-7 10 7 10 7-3.500 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 export const PW = [["8 أحرف أو أكثر", p => p.length >= 8], ["حرف كبير A-Z", p => /[A-Z]/.test(p)], ["حرف صغير a-z", p => /[a-z]/.test(p)], ["رمز خاص !@#$", p => /[^A-Za-z0-9\s]/.test(p)]];
 export function pwFields(r) {
@@ -79,12 +80,11 @@ const DO = {
 // على الكمبيوتر يظهر طلب التسجيل كله في صفحة واحدة
 const steps = () => (v === "app" && WD.matches ? [["بيانات الطالب", () => V.app.s.map(([t, f]) => `<fieldset><legend>${t}</legend>${f()}</fieldset>`).join("")]] : V[v].s);
 // ---------- بطاقة الترحيب بعد التفعيل، مرة واحدة ----------
-export const kd = (name, sub, num, sec) => `<div class="kd">${ENG}<img src="mark-cream.svg" alt=""><h3>${esc(name)}</h3><p>${esc(sub)}</p><dl><div><dt>رقمك في نادي لقمان</dt><dd><bdi>${num}</bdi></dd></div>${sec ? `<div><dt>الشعبة</dt><dd>${esc(sec)}</dd></div>` : ""}</dl></div>`;
 async function welcome(num) {
-  const p = await get("people/" + num).catch(() => null), sec = p?.sec ? await get("sections/" + p.sec).catch(() => null) : null;
+  const p = await get("people/" + num).catch(() => null);
   if (!p) return window.__enter(auth.currentUser);
   title("حسابك جاهز", "تم تفعيل حسابك في نادي لقمان");
-  $(".gc").innerHTML = `<div class="gd"><h2>أهلاً ${esc(p.name.split(" ")[0])}</h2><p>هذه بطاقتك في النادي</p>${kd(p.name, p.type === "stu" ? (p.grade ? "الصف " + p.grade : "طالب") : "من طاقم النادي", num, sec?.name)}<button class="btn" id="ent">الدخول إلى الموقع</button></div>`;
+  $(".gc").innerHTML = `<div class="gd"><h2>أهلاً ${esc(p.name.split(" ")[0])}</h2><p>هذه بطاقتك في النادي</p>${cardHTML(await cardData(p, num))}<button class="btn" id="ent">الدخول إلى الموقع</button></div>`;
   $("#ent").onclick = () => window.__enter(auth.currentUser);
 }
 

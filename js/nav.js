@@ -2,7 +2,7 @@
 import { ICONS } from "./icons.js";
 import { signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { auth } from "./fb.js";
-import { ROLES, S, isStu, seeAll } from "./state.js";
+import { ROLES, S, isStu, roleOf, seeAll } from "./state.js";
 import { ask } from "./ui.js";
 import { $, $$, esc } from "./util.js";
 export const PAGES = {};
@@ -39,7 +39,25 @@ export function onHash() {
 }
 let LASTY = 0;
 addEventListener("scroll", () => (LASTY = scrollY), { passive: true });
-const tabs = () => [["home", "الرئيسية", "home"], ...(isStu() ? [["rec", "سجلي", "rec"], ...(S.term && S.term.comps !== false ? [["comps", "المسابقات", "trophy"]] : [])] : []), ["acts", "الأنشطة", "star"], ["ann", "الإعلانات", "ann"], ...(isStu() ? [] : [["lead", "الإدارة", "lead"]])];
+// الشريط السفلي: ما يفتحه صاحب الدور كل يوم. [المفتاح، الاسم، الأيقونة، الرابط]
+const compsOn = () => S.term && S.term.comps !== false, atT = (k, none = k) => (termId() ? `${k}/${termId()}` : none);
+const ANN = ["ann", "الإعلانات", "ann"], ACTS = ["acts", "الأنشطة", "star"], PPL = ["people", "الأعضاء", "members"], REPS = () => ["reports", "التقارير", "report", atT("reports")], TERM = () => ["term", "الفصل", "plan", atT("term", "terms")], FUND = ["fund", "الصندوق", "fund"];
+const BAR = {
+  stu: () => [["rec", "سجلي", "rec"], ...(compsOn() ? [["comps", "المسابقات", "trophy"]] : []), ACTS, ANN],
+  mgr: () => [TERM(), PPL, REPS()], owner: () => [TERM(), REPS(), FUND],
+  sup: () => [["mts", "اللقاءات", "meetings"], ["sts", "الطلاب", "members"], ANN],
+  fin: () => [["fees", "الأقساط", "fees", atT("fees")], FUND, ANN], reg: () => [["apps", "الطلبات", "apps"], PPL, ANN],
+  media: () => [["shoot", "التصوير", "cam", atT("shoot")], ANN, ACTS],
+};
+const tabs = () => [["home", "الرئيسية", "home"], ...BAR[roleOf()](), ...(isStu() ? [] : [["lead", "الإدارة", "lead"]])].map(t => [t[0], t[1], t[2], t[3] || t[0]]);
+// الاختصارات في الرئيسية: صفحات الدور التي ليست في الشريط
+export const shorts = mine => {
+  const sup = [["tks", "المهام", "tasks"], ["qrn", "الحفظ", "notes"], ...(compsOn() ? [["cps", "المسابقات", "trophy"]] : [])], cm = compsOn() ? [["comps", "المسابقات", "trophy", atT("comps")]] : [], r = roleOf();
+  const L = { stu: [], mgr: [ACTS, ANN, ...cm, ["fees", "الأقساط", "fees", atT("fees")]], owner: [ACTS, ANN, ...cm, PPL], sup: [ACTS, ...sup], fin: [ACTS, ...(termId() ? [["rep", "التقارير", "report", atT("rep/fin")]] : [])], reg: [ACTS], media: [] }[r];
+  return [...L, ...(mine && r !== "sup" ? [["mts", "اللقاءات", "meetings"], ["sts", "الطلاب", "members"], ...(["fin", "reg", "media"].includes(r) ? sup : [])] : [])].map(t => [t[0], t[1], t[2], t[3] || t[0]]);
+};
+// الزر الذي تتبعه كل صفحة ليست في الشريط
+const PAR = { act: ["acts"], acts: ["home"], ann: ["home"], person: ["people"], fee: ["fees"], fees: ["term"], rep: ["reports"], report: ["reports"], comp: ["comps", "term"], meet: ["mts", "term"], grid: ["mts", "term"], stu: ["sts", "term"], tks: ["home"], qrn: ["home"], cps: ["home"], mts: ["home"], sts: ["home"], me: ["home"], msg: ["home"], mine: ["home"], ...Object.fromEntries(["terms", "sec", "supatt", "sups", "qall", "hifz", "plan", "quran", "honor", "comps", "shoot"].map(k => [k, ["term"]])) };
 export const initial = () => (S.me?.name || "").trim()[0] || "ل";
 const mode = () => document.documentElement.dataset.m || "auto";
 export const setMode = m => { m === "auto" ? delete document.documentElement.dataset.m : (document.documentElement.dataset.m = m); try { localStorage.setItem("lq_mode", m); } catch {} };
@@ -49,9 +67,9 @@ const closeUM = () => { $("#um")?.remove(); $("#av")?.setAttribute("aria-expande
 function openUM() {
   const d = document.createElement("div"), role = isStu() ? (S.me.grade ? "الصف " + S.me.grade : "طالب") : (S.me.roles || []).map(x => ROLES[x]?.[0]).join("، ") || "مشرف";
   d.id = "um"; d.className = "um"; d.setAttribute("role", "menu");
-  d.innerHTML = `<div class="umh"><span class="av">${esc(initial())}</span><div class="gr"><b>${esc(S.me.name)}</b><small><bdi>${S.num}</bdi>، ${esc(role)}</small></div></div><button class="umi" data-u="me" role="menuitem">${ICONS.user}<span>حسابي وبطاقتي</span></button><div class="umi">${ICONS.look}<span>المظهر</span></div>${modeSeg()}<button class="umi out" data-u="out" role="menuitem">${ICONS.out}<span>تسجيل الخروج</span></button><p class="sig">تصميم وتطوير مؤسسة ميراث العلم والأدب</p>`;
+  d.innerHTML = `<div class="umh"><span class="av">${esc(initial())}</span><div class="gr"><b>${esc(S.me.name)}</b><small><bdi>${S.num}</bdi>، ${esc(role)}</small></div></div><button class="umi" data-u="me" role="menuitem">${ICONS.user}<span>حسابي</span></button><button class="umi" data-card role="menuitem">${ICONS.card}<span>بطاقتي</span></button><div class="umi">${ICONS.look}<span>المظهر</span></div>${modeSeg()}<button class="umi out" data-u="out" role="menuitem">${ICONS.out}<span>تسجيل الخروج</span></button><p class="sig">تصميم وتطوير مؤسسة ميراث العلم والأدب</p>`;
   $("#top").append(d); $("#av").setAttribute("aria-expanded", "true");
-  d.onclick = e => { const u = e.target.closest("[data-u]")?.dataset.u, m = e.target.closest("[data-m]"); if (m) { setMode(m.dataset.m); $$("[data-m]", d).forEach(b => b.setAttribute("aria-selected", b === m)); } if (u) { closeUM(); u === "me" ? go("me") : leave(); } };
+  d.onclick = e => { if (e.target.closest("[data-card]")) closeUM(); const u = e.target.closest("[data-u]")?.dataset.u, m = e.target.closest("[data-m]"); if (m) { setMode(m.dataset.m); $$("[data-m]", d).forEach(b => b.setAttribute("aria-selected", b === m)); } if (u) { closeUM(); u === "me" ? go("me") : leave(); } };
 }
 document.addEventListener("click", e => { if (e.target.closest("#av")) return $("#um") ? closeUM() : openUM(); if (!e.target.closest("#um")) closeUM(); });
 document.addEventListener("keydown", e => e.key === "Escape" && closeUM());
@@ -74,15 +92,15 @@ let LAST = null;
 const slide = (h, isBack) => { const a = LAST === null ? -1 : spot(LAST), b = spot(h), same = LAST === h, d = LAST === null || same || wide() ? 0 : isBack ? 1 : a >= 0 && b >= 0 ? (b > a ? -1 : 1) : b >= 0 ? 1 : -1; LAST = h; return d * 34 + "px"; };
 // الشريط السفلي يُبنى مرة واحدة، ثم يتحرك مؤشره فقط
 export const drawTabs = () => {
-  const cur = location.hash.slice(1).split("/")[0] || "home", T = tabs(), n = $("#tabs"), key = T.map(t => t[0]).join();
-  const on = T.some(t => t[0] === cur) ? cur : cur === "act" ? "acts" : cur === "comp" && isStu() ? "comps" : ["me", "msg", "mine"].includes(cur) ? "home" : isStu() ? "rec" : "lead";
-  if (n.dataset.k !== key) { n.dataset.k = key; delete n.dataset.r; n.innerHTML = '<span class="pl" aria-hidden="true"></span>' + T.map(([k, l, i]) => `<button data-t="${k}" aria-label="${l}">${ICONS[i]}<span>${l}</span></button>`).join(""); $$("[data-t]", n).forEach(b => (b.onclick = () => go(b.dataset.t))); }
+  const cur = location.hash.slice(1).split("/")[0] || "home", T = tabs(), n = $("#tabs"), key = T.map(t => t[3]).join();
+  const hasT = k => T.some(t => t[0] === k), on = hasT(cur) ? cur : (PAR[cur] || []).find(hasT) || (cur === "act" ? "home" : isStu() ? "rec" : "lead");
+  if (n.dataset.k !== key) { n.dataset.k = key; delete n.dataset.r; n.innerHTML = '<span class="pl" aria-hidden="true"></span>' + T.map(([k, l, i, h]) => `<button data-t="${k}" data-to="${h}" aria-label="${l}">${ICONS[i]}<span>${l}</span></button>`).join(""); $$("[data-t]", n).forEach(b => (b.onclick = () => go(b.dataset.to))); }
   $$("[data-t]", n).forEach(b => (b.dataset.t === on ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
   pill();
   dot();
 };
 // نقطة حمراء على الزر الذي فيه جديد أو مطلوب
-export const dot = () => { $$("#tabs [data-t]").forEach(b => b.classList.toggle("dot", !!S.dots[b.dataset.t])); $$("#side [data-h]").forEach(a => ($(".sd", a).hidden = !S.dots[a.dataset.h])); };
+export const dot = () => { $$("#tabs [data-t],.scs [data-t]").forEach(b => b.classList.toggle("dot", !!S.dots[b.dataset.t])); $$("#side [data-h]").forEach(a => ($(".sd", a).hidden = !S.dots[a.dataset.h])); };
 // القائمة الجانبية: كل ما يخص دور صاحب الحساب، بضغطة واحدة
 let SG = null, SAT = 0;
 const line = i => `<a href="#${i.h}" data-h="${i.h}">${ICONS[i.ic] || ""}<span>${i.t}</span>${i.x || ""}<i class="sd" ${S.dots[i.h] ? "" : "hidden"}></i></a>`;
@@ -123,7 +141,7 @@ const markSel = () => { const h = location.hash; $$("#main > .pl-list [href]").f
 // على الكمبيوتر: أزرار الصفحة في شريط واحد فوق المحتوى، والبطاقة الوحيدة في قسمها تأخذ العرض كله
 function tidy(box) {
   if (!wide()) return;
-  const K = [...box.children], B = K.filter(e => (e.matches(".btn:not(.svb):not(.redt):not(.red)") || (e.matches(".row") && e.querySelector(".btn") && !e.querySelector(".red,.redt"))) && !e.hidden), at = K.find(e => e.matches("section,.card:not(.fch)") && !e.matches(".hero,.kd")), o = K.find(e => e.matches(".obs"));
+  const K = [...box.children], B = K.filter(e => (e.matches(".btn:not(.svb):not(.redt):not(.red)") || (e.matches(".row") && e.querySelector(".btn") && !e.querySelector(".red,.redt"))) && !e.hidden), at = K.find(e => e.matches("section,.card:not(.fch)") && !e.matches(".hero,.idc")), o = K.find(e => e.matches(".obs"));
   if (o && at) at.before(o);
   if (B.length && at) { const d = document.createElement("div"); d.className = "pbar"; at.before(d); B.sort((a, b) => a.matches(".soft") - b.matches(".soft")).forEach(b => (b.matches(".row") ? d.append(...b.children) : d.append(b))); }
   let g = []; const end = () => { if (g.length === 1) g[0].classList.add("cs"); g = []; };
@@ -136,7 +154,7 @@ export async function render(quiet, isBack) {
   const [k, ...a] = decodeURIComponent(location.hash.slice(1) || "home").split("/"), P = PAGES[k] || PAGES.home, my = ++tok, m = $("#main"), ms = wide() && !isStu() && MASTER[k]?.(a);
   if (!quiet) GUARD = null;
   $$(".mdl").forEach(x => x.remove());
-  const root = tabs().some(t => t[0] === k) || k === "" || !PAGES[k];
+  const root = tabs().some(t => t[3] === [k, ...a].join("/") || (t[0] === k && t[3] === k)) || k === "" || !PAGES[k];
   let H = [P.title, ""];
   const head = () => {
     const [t, s] = H;

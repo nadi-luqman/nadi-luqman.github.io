@@ -1,5 +1,5 @@
 // الإدارة: الفصول والشعب، والأعضاء والطلبات، والأدوار والإعدادات، ومتابعة المشرفين
-import { Timestamp, audit, batch, db, deleteField, get, increment, limit, list, orderBy, ref, runTransaction, clearCache, serverTimestamp, set, upd, where } from "./fb.js";
+import { Timestamp, add, audit, batch, db, deleteField, get, increment, limit, list, orderBy, ref, runTransaction, clearCache, serverTimestamp, set, upd, where } from "./fb.js";
 import { ICONS } from "./icons.js";
 import { SIDE, go, page, wide } from "./nav.js";
 import { DEFAULTS, GRADES, IDK, ROLES, S, SST, STATUS, has, isStu, mgr, seeAll } from "./state.js";
@@ -287,12 +287,15 @@ page("backup", "النسخ الاحتياطي", async r => {
     const L = Object.entries(j?.data || {});
     if (!L.length || !j.data["people/" + S.num]?.roles?.includes("admin")) return toast("هذا الملف ليس نسخة صحيحة من نادي لقمان", true);
     if (!(await ask(`استعادة ${L.length} سجلاً من نسخة ${dmy(j.at.slice(0, 10))}؟ لا يمكن التراجع عن ذلك.`, "استعادة"))) return;
-    busy(b, async () => { const back = v => (v && typeof v === "object" ? (Array.isArray(v) ? v.map(back) : "seconds" in v ? new Timestamp(v.seconds, v.nanoseconds || 0) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, back(x)]))) : v); await batch(L.map(([k, v]) => ["set", k, back(v)])); audit("استعادة نسخة " + j.at.slice(0, 10)); toast(`استُعيد ${L.length} سجلاً`); setTimeout(() => location.reload(), 900); });
+    busy(b, async () => { const back = v => (v && typeof v === "object" ? (Array.isArray(v) ? v.map(back) : "seconds" in v ? new Timestamp(v.seconds, v.nanoseconds || 0) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, back(x)]))) : v), fid = {};
+      // سجلات المشرفين لا تُكتب إلا بسبب، والسبب هنا هو الاستعادة. وسجلات التصحيح نفسها لا تُعدَّل
+      for (const [k] of L) { const s = k.match(/^sections\/([^/]+)\/(st|x)\//)?.[1]; if (s && !fid[s]) fid[s] = (await add(`sections/${s}/fix`, { k: "", ref: "", t: "", why: `استعادة نسخة ${dmy(j.at.slice(0, 10))}`, by: S.num, n: S.me.name, d: today(), at: serverTimestamp() })).id; }
+      await batch(L.filter(([k]) => !/^sections\/[^/]+\/fix\//.test(k)).map(([k, v]) => { const s = k.match(/^sections\/([^/]+)\/(st\/|x\/(run|shoot)$)/)?.[1]; return ["set", k, { ...back(v), ...(s ? { fix: fid[s] } : {}) }]; })); audit("استعادة نسخة " + j.at.slice(0, 10)); toast(`استُعيد ${L.length} سجلاً`); setTimeout(() => location.reload(), 900); });
   };
   $("#b", r).onclick = e => busy(e.currentTarget, async () => {
     const out = {}, take = async c => { for (const { id, ...d } of await list(c)) out[`${c}/${id}`] = d; };
     for (const c of ["settings", "meta", "people", "private", "numbers", "activations", "users", "apps", "terms", "sections", "msgs", "staffAtt", "fees", "pays", "fund", "ann", "audit", "appStatus", "plans", "comps", "acts"]) await take(c);
-    for (const k of Object.keys(out).filter(k => /^sections\/[^/]+$/.test(k))) for (const c of ["x", "st", "notes", "msgs", "ann", "comps"]) await take(`${k}/${c}`);
+    for (const k of Object.keys(out).filter(k => /^sections\/[^/]+$/.test(k))) for (const c of ["x", "st", "fix", "notes", "msgs", "ann", "comps"]) await take(`${k}/${c}`);
     for (const k of Object.keys(out).filter(k => /(^|\/)comps\/[^/]+$/.test(k))) for (const c of ["fills", "rates", "flags", "joins", "pts", "rank", "mine", "priv", "log"]) await take(`${k}/${c}`);
     for (const k of Object.keys(out).filter(k => /^acts\/[^/]+$/.test(k))) await take(`${k}/reg`);
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify({ at: new Date().toISOString(), data: out })], { type: "application/json" })); a.download = `luqman-backup-${today()}.json`; a.click();

@@ -3,19 +3,21 @@ import { EmailAuthProvider, onAuthStateChanged, reauthenticateWithCredential, si
 import { add, count, auth, clearCache, get, list, upd, where, del } from "./fb.js";
 import { ICONS } from "./icons.js";
 import { dot, go, leave, modeSeg, page, onHash, render, setMode, swap, wide } from "./nav.js";
-import { fonts, im, sendCanvas, shrink } from "./image.js";
+import { shrink } from "./image.js";
 import "./club.js";
 import "./plan.js";
 import "./hifz.js";
 import { compsDot, syncAll } from "./comps.js";
-import { DEFAULTS, ROLES, S, canLead, has, isStu, mgr, seeAll } from "./state.js";
+import { DEFAULTS, ROLES, S, canLead, has, isStu, mgr, roleOf, seeAll } from "./state.js";
 import { $, $$, addDays, byName, dm, esc, today } from "./util.js";
 import { ask, busy, empty, fileIn, form, sheet, tag, toast } from "./ui.js";
-import { kd, pwBad, pwFields, rules, show, lift, opening } from "./auth.js";
+import { pwBad, pwFields, rules, show, lift, opening } from "./auth.js";
 import "./home.js";
 import "./grid.js";
 import "./reports.js";
 import "./run.js";
+import "./my.js";
+import "./card.js";
 import { mySections } from "./sec.js";
 import { supCard } from "./lead.js";
 import "./money.js";
@@ -45,39 +47,35 @@ page("ann", "الإعلانات", async (r, [nw], ctx) => {
 // ---------- الحساب ----------
 page("me", "حسابي", async (r, _, ctx) => {
   const q = await get("private/" + S.num), kv = (a, b) => (b ? `<li><div class="gr mut">${a}</div><b class="b"><bdi>${esc(b)}</bdi></b></li>` : "");
-  const sec = isStu() && S.me.sec ? await get("sections/" + S.me.sec) : null;
-  r.innerHTML = `${kd(S.me.name, isStu() ? (S.me.grade ? "الصف " + S.me.grade : "طالب") : (S.me.roles || []).map(x => ROLES[x]?.[0]).join("، ") || "مشرف", S.num, sec?.name)}<button class="btn soft" id="cd">${ICONS.card}حفظ البطاقة كصورة</button>
+  r.innerHTML = `<button class="btn soft" data-card>${ICONS.card}بطاقتي</button>
   <section class="card"><h2>بياناتي</h2><ul class="ls">${kv("الصف", S.me.grade)}${kv("المدرسة", q?.school)}${kv("السكن", q?.city)}${kv("هاتف التواصل", S.me.phone)}${kv("التخصص", q?.spec)}</ul><p class="mut sm">لتعديل البيانات تواصل مع إدارة النادي.</p></section>
   <section class="card"><h2>المظهر</h2><div class="mt">${modeSeg()}</div></section>
   <section class="card"><button class="lr" id="in"><div class="gr"><b>تثبيت التطبيق على الهاتف</b></div></button><button class="lr" id="tr"><div class="gr"><b>إعادة الجولة التعريفية</b></div></button><button class="lr" id="pw"><div class="gr"><b>تغيير كلمة السر</b></div></button><button class="lr" id="out"><div class="gr"><b style="color:var(--bad)">تسجيل الخروج</b></div></button></section>`;
   $$("[data-m]", r).forEach(b => (b.onclick = () => { setMode(b.dataset.m); ctx.again(); }));
-  $("#in", r).onclick = install; $("#tr", r).onclick = tour; $("#cd", r).onclick = e => busy(e.currentTarget, card);
+  $("#in", r).onclick = install; $("#tr", r).onclick = tour;
   $("#pw", r).onclick = () => { const s = form("تغيير كلمة السر", [{ k: "old", l: "كلمة السر الحالية", t: "password", req: 1 }, { k: "pw", l: "كلمة سر جديدة", t: "password", req: 1 }, { k: "pw2", l: "تأكيدها", t: "password", req: 1 }], async v => { const b = pwBad(v); if (b) return toast(b, true), false; const u = auth.currentUser; try { await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, v.old)); } catch { return toast("كلمة السر الحالية غير صحيحة", true), false; } await updatePassword(u, v.pw); toast("تغيّرت كلمة السر"); }); $("#f-pw", s.w).closest(".f").insertAdjacentHTML("beforeend", rules); pwFields(s.w); };
   $("#out", r).onclick = leave;
 });
-async function card() {
-  await fonts();
-  const c = document.createElement("canvas"), x = c.getContext("2d"), W = (c.width = 1080), H = (c.height = 640), F = (w, s) => (x.font = `${w} ${s}px "IBM Plex Sans Arabic", sans-serif`), g = x.createLinearGradient(W, 0, 0, H);
-  g.addColorStop(0, "#42806d"); g.addColorStop(0.55, "#2a5f50"); g.addColorStop(1, "#173a30"); x.fillStyle = g; x.fillRect(0, 0, W, H);
-  x.globalAlpha = 0.16; x.drawImage(await im("feather.svg"), 330, -60, 420, 784); x.globalAlpha = 1; x.drawImage(await im("mark-cream.svg"), 64, 60, 190, 196);
-  x.direction = "rtl"; x.textAlign = "right"; x.fillStyle = "#fff"; F(600, 38); x.fillText("نادي لقمان التربوي", W - 64, 116); let z = 66; do F(700, z); while (x.measureText(S.me.name).width > W - 128 && (z -= 2) > 30); x.fillText(S.me.name, W - 64, 400); F(500, 36);
-  const s = isStu() && S.me.sec ? (await get("sections/" + S.me.sec))?.name : ""; x.fillText(isStu() ? [S.me.grade && "الصف " + S.me.grade, s].filter(Boolean).join("، ") || "طالب" : (S.me.roles || []).map(k => ROLES[k]?.[0]).join("، ") || "مشرف", W - 64, 464); F(500, 32); x.fillText("رقمك في نادي لقمان", W - 64, 560); x.direction = "ltr"; x.textAlign = "left"; F(700, 60); x.fillText(S.num, 64, 566);
-  return sendCanvas(c, `luqman-${S.num}.png`);
-}
 function install() {
   if (matchMedia("(display-mode:standalone)").matches) return toast("التطبيق مثبّت على جهازك");
   if (window.__inst) return window.__inst.prompt();
   sheet("تثبيت التطبيق", /iPhone|iPad/.test(navigator.userAgent) ? "<ol><li>افتح الموقع من Safari.</li><li>اضغط زر المشاركة.</li><li>اختر «إضافة إلى الشاشة الرئيسية».</li></ol>" : "<ol><li>افتح قائمة المتصفح (النقاط الثلاث).</li><li>اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».</li></ol>");
 }
-// الجولة: خطواتها حسب الدور، وعلى الكمبيوتر تشير إلى أقسام القائمة الجانبية
-const tourKey = () => (wide() ? "lq_tourw_" : "lq_tour_") + S.num;
+// الجولة: لكل دور خطواته وكلامه. في الهاتف تتبع الشريط والاختصارات، وفي الكمبيوتر القائمة الجانبية
+const tourKey = () => (wide() ? "lq_t2w_" : "lq_t2_") + S.num;
 const tourSteps = () => {
-  const t = k => `[data-t="${k}"]`, s = k => `#side [data-h^="${k}"]`, first = ["", "أهلاً بك في نادي لقمان", "جولة قصيرة على أهم الأماكن."], av = ["#av", "حسابك", "بطاقتك، والوضع الداكن، وكلمة السر، وتسجيل الخروج."], stuHome = "اللقاء القادم وبرنامجه، ومهام الأسبوع، وملاحظاتكم للمشرف أو الإدارة.", staffHome = mgr() ? "ما يحتاج إلى عملك الآن: طلبات، ولقاءات بلا حضور، وملاحظات الأهل." : has("finance") ? "رصيد الصندوق والمتأخرون وآخر الحركات." : "شعبتك ولقاؤها القادم، وما ينتظر منك تسجيلاً.";
-  const L = wide() ? (isStu()
-    ? [[s("home"), "الرئيسية", stuHome], [s("rec"), "سجلي", "الحضور والحفظ والأقساط والمهام وملاحظات المشرف."], [s("comps"), "المسابقات", "عبّئ كل يوم قبل الإغلاق، وتابع ترتيبك."], [s("acts"), "الأنشطة", "الرحلات والفعاليات، والتسجيل فيها."], [s("msg"), "ملاحظاتي للنادي", "اكتب للمشرف أو للإدارة، وتابع الرد هنا."]]
-    : [[s("home"), "الرئيسية", staffHome], [s("term/"), "الفصل والشعب", "الشعب ومشرفوها، والرسوم، وكل إعدادات الفصل."], [s("supatt"), "حضور المشرفين", "جدول واحد لكل المشرفين واللقاءات، والمشرف البديل."], ...(mgr() ? [] : [["#side [data-h^='sec/'][data-h$='meets']", "اللقاءات والحضور", "حضور الطلاب والتسميع والمحاور، من صفحة اللقاء نفسها."], ["#side [data-h^='sec/'][data-h$='st']", "الطلاب", "سجل كل طالب وملاحظاته والتواصل مع أهله."]]), [s(mgr() ? "qall" : "quran"), "متابعة الحفظ", "ما أنجزه كل طالب من المطلوب للفصل."], [s("apps"), "طلبات التسجيل", "راجع الطلب، ثم اقبله أو ضعه على الاحتياط."], [s("people"), "الأعضاء", "ملف كل عضو وحالة حسابه، وزر الفلتر."], [s("fees"), "الأقساط", "المدفوع والمتأخر وتسجيل الدفعات."], [s("shoot"), "جدول التصوير", "لقاءات الشعب ومحاورها وأماكنها، واختيار ما يُصوَّر."], [s("reports"), "التقارير", "لأسبوع أو شهر أو للفصل، صورة أو PDF أو Excel."]])
-    : [[t("home"), "الرئيسية", isStu() ? stuHome : staffHome], [t("rec"), "سجلي", "الحضور والحفظ والأقساط والمهام وملاحظات المشرف."], [t("comps"), "المسابقات", "عبّئ كل يوم قبل الإغلاق، وتابع ترتيبك."], [t("acts"), "الأنشطة", "الرحلات والفعاليات، والتسجيل فيها."], [t("ann"), "الإعلانات", "كل جديد في النادي وفي الشعبة."], [t("lead"), "الإدارة", mgr() ? "الفصل وشعبه، والأعضاء والمالية والتقارير." : has("finance") ? "الأقساط والصندوق وتقرير المالية." : "شعبتك: الحضور والطلاب والمهام والحفظ والتقارير."]];
-  return [first, ...L, av].filter(x => !x[0] || $(x[0])?.offsetWidth);
+  const r = roleOf(), W = wide(), t = k => `[data-t="${k}"]`, h = k => `#side [data-h^="${k}"]`, at = (k, side) => (W ? h(side || k) : "#tabs " + t(k));
+  const RP = "لأسبوع أو شهر أو للفصل، وتُنزَّل صورة أو PDF أو Excel.", ANN = at("ann"), LEAD = d => !W && [at("lead"), "الإدارة", d];
+  const X = {
+    stu: () => [[at("home"), "الرئيسية", "اللقاء القادم وبرنامجه، ومهام الأسبوع، وملاحظاتكم للمشرف أو الإدارة."], [at("rec"), "سجلي", "الحضور والحفظ والأقساط والمهام وملاحظات المشرف."], [at("comps"), "المسابقات", "عبّئ كل يوم قبل الإغلاق، وتابع ترتيبك."], [at("acts"), "الأنشطة", "الرحلات والفعاليات، والتسجيل فيها."], [ANN, "الإعلانات", "كل جديد في النادي وفي الشعبة."], W && [h("msg"), "ملاحظاتي للنادي", "اكتب للمشرف أو للإدارة، وتابع الرد هنا."]],
+    mgr: () => [[at("home"), "الرئيسية", "ما يحتاج إلى عملك الآن: طلبات، ولقاءات بلا حضور، وأقساط متأخرة، وملاحظات الأهل."], [at("term", "term/"), "الفصل", "الشعب ومشرفوها، والرسوم، وكل إعدادات الفصل. حضور الطلاب والتسميع والمحاور للاطلاع، ومعها زر «تصحيح»."], W && [h("supatt"), "حضور المشرفين", "جدول واحد لكل المشرفين واللقاءات، ومنه تعيّن المشرف البديل."], W && [h("shoot"), "جدول التصوير", "محاور كل الشعب، وما اختاره الإعلام للتصوير."], W && [h("apps"), "طلبات التسجيل", "راجع الطلب، ثم اقبله أو ضعه على الاحتياط."], [at("people"), "الأعضاء", "ملف كل عضو وحالة حسابه، ونقل الطالب بين الشعب."], W && [h("fees"), "الأقساط", "المدفوع والمتأخر لكل طالب."], [at("reports"), "التقارير", RP], LEAD("كل الأقسام: الطلبات، وحضور المشرفين، والصندوق، وغيرها.")],
+    owner: () => [[at("home"), "الرئيسية", "ما يحتاج إلى متابعة في النادي. حسابك يطّلع على كل شيء بلا تعديل."], [at("term", "term/"), "الفصل", "الشعب ومشرفوها ولقاءاتها، ورسوم الفصل."], W && [h("supatt"), "حضور المشرفين", "حضور كل مشرف في كل لقاء."], W && [h("people"), "الأعضاء", "ملف كل عضو وحالة حسابه."], [at("reports"), "التقارير", RP], [at("fund"), "صندوق النادي", "الوارد والصادر والرصيد."], LEAD("كل الأقسام: الطلبات، وحضور المشرفين، والأعضاء، وغيرها.")],
+    sup: () => [[at("home"), "الرئيسية", "شعبتك ولقاؤها القادم، وما ينتظر منك تسجيلاً."], [$(".card.run") ? ".card.run" : at("mts", "sec/"), "تشيك المحاور", "يوم اللقاء يظهر برنامجه أول الرئيسية. ضع علامة على كل محور تم. ما يبقى بلا علامة بعد اللقاء يُحسب «لم يتم»."], [at("mts", "sec/"), "اللقاءات", "الحضور والتسميع والمحاور، من صفحة اللقاء نفسها."], [W ? "#side [data-h^='sec/'][data-h$='st']" : at("sts"), "الطلاب", "سجل كل طالب وملاحظاته والتواصل مع أهله."], W && [h("quran"), "متابعة الحفظ", "ما أنجزه كل طالب من المطلوب للفصل."], [ANN, "الإعلانات", "إعلانات النادي، ومنها تنشر إعلاناً لشعبتك."], LEAD("كل ما يخص شعبتك: الخطة والتقارير ورسائل الأهل ولوحة الشرف.")],
+    fin: () => [[at("home"), "الرئيسية", "رصيد الصندوق والمتأخرون وآخر الحركات."], [at("fees"), "الأقساط", "المدفوع والمتأخر، وتسجيل الدفعات والخصم."], [at("fund"), "صندوق النادي", "الوارد والصادر والرصيد."], [ANN, "الإعلانات", "كل جديد في النادي."], LEAD("الأقساط والصندوق وتقرير المالية والأعضاء.")],
+    reg: () => [[at("home"), "الرئيسية", "طلبات التسجيل الجديدة التي تنتظر المراجعة."], [at("apps"), "طلبات التسجيل", "راجع الطلب، ثم اقبله أو ضعه على الاحتياط أو ارفضه."], [at("people"), "الأعضاء", "إضافة الطلاب وتعديل بياناتهم، وحالة كل حساب."], [ANN, "الإعلانات", "كل جديد في النادي."], LEAD("الطلبات والأعضاء.")],
+    media: () => [[at("home"), "الرئيسية", "ما اخترته للتصوير خلال أسبوع، وما تغيّر موعده، وآخر الإعلانات."], [at("shoot"), "جدول التصوير", "لقاءات كل الشعب ومحاورها وأماكنها. اضغط «سأصوّر» على ما تختاره، فيراه المشرف."], [ANN, "الإعلانات", "انشر إعلاناً لكل النادي أو لشعبة."], [at("acts"), "الأنشطة", "الرحلات والفعاليات ومواعيدها."], LEAD("جدول التصوير والإعلانات.")],
+  }[r]();
+  return [["", "أهلاً بك في نادي لقمان", "جولة قصيرة على أهم الأماكن."], ...X, [".scs", "اختصارات", "صفحات أخرى تحتاج إليها، بضغطة واحدة. النقطة الحمراء على الأنشطة تعني نشاطاً قريباً."], ["#main [data-card]", "بطاقتي", "بطاقتك في النادي، تحفظها صورة أو تشاركها."], ["#av", "حسابك", "بياناتك، والوضع الداكن، وكلمة السر، وتسجيل الخروج."]].filter(x => x && (!x[0] || $(x[0])?.offsetWidth));
 };
 function tour() {
   if ($(".tour")) return;
