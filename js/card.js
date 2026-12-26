@@ -15,7 +15,7 @@ export async function cardData(p, num) {
 }
 export const cardHTML = d => `<div class="mc" role="img" aria-label="بطاقة ${esc(d.name)}، الرقم ${d.num}">${ENG}${ENG}<i class="mch"></i><img src="mark-cream.svg" alt=""><p class="mcc">نادي لقمان التربوي</p><div class="mcn"><b>${esc(d.name)}</b><span>${esc(d.role)}</span></div><div class="mcf"><div class="mci"><small>رقمك في نادي لقمان</small><b><bdi>${d.num}</bdi></b></div>${d.rows.map(([a, b, w]) => `<div ${w ? 'class="w"' : ""}><small>${a}</small><b>${esc(b)}</b></div>`).join("")}</div></div>`;
 
-// ---------- الصورة: 1080 عرضاً، تصلح للطباعة ----------
+// ---------- الصورة المحفوظة ----------
 export async function cardImage(d) {
   await fonts();
   const [mark, fe] = await Promise.all([im("mark-cream.svg"), im("feather.svg")]), k = 3.6, W = 1080, FF = '"IBM Plex Sans Arabic", sans-serif';
@@ -39,7 +39,12 @@ export async function cardImage(d) {
   x.fillStyle = "#fff4ee"; x.fillRect(0, S1(T), W, S1(foot)); x.fillStyle = "#1f4d40"; x.textAlign = "right"; F(400, 14); x.globalAlpha = 0.85; x.fillText("رقمك في نادي لقمان", S1(282), S1(T + 35)); x.globalAlpha = 1;
   x.save(); x.direction = "ltr"; x.textAlign = "left"; F(700, 29); if ("letterSpacing" in x) x.letterSpacing = "10px"; x.fillText(d.num, S1(18), S1(T + 40)); x.restore(); x.globalAlpha = 0.2; x.fillRect(S1(18), S1(T + 53), S1(264), 3); x.globalAlpha = 1;
   x.direction = "rtl"; x.textAlign = "right"; for (const o of cells) { const Y = T + 62 + o.y; x.globalAlpha = 0.85; F(400, 12.5); x.fillText(o.a, S1(o.X), S1(Y + 14)); x.globalAlpha = 1; F(700, 15); o.L.forEach((t, i) => x.fillText(t, S1(o.X), S1(Y + 34 + i * 21))); }
-  return new File([Uint8Array.from(atob(c.toDataURL("image/png").split(",")[1]), z => z.charCodeAt(0))], `luqman-${d.num}.png`, { type: "image/png" });
+  // البطاقة بزواياها المدوّرة وسط خلفية فاتحة، فتظهر بطاقة في معرض الصور والواتساب
+  const w = 700, hh = Math.round((c.height * w) / W), o = document.createElement("canvas"), z = o.getContext("2d"), X = (W - w) / 2, Y = 141, path = () => { z.beginPath(); z.roundRect(X, Y, w, hh, 62); };
+  o.width = W; o.height = hh + Y * 2; z.fillStyle = "#e3edea"; z.fillRect(0, 0, W, o.height);
+  z.save(); z.shadowColor = "#0f2a2266"; z.shadowBlur = 60; z.shadowOffsetY = 22; z.fillStyle = "#3a7462"; path(); z.fill(); z.restore();
+  z.save(); path(); z.clip(); z.imageSmoothingQuality = "high"; z.drawImage(c, X, Y, w, hh); z.restore();
+  return new File([Uint8Array.from(atob(o.toDataURL("image/png").split(",")[1]), z => z.charCodeAt(0))], `luqman-${d.num}.png`, { type: "image/png" });
 }
 
 // ---------- العرض ----------
