@@ -71,6 +71,20 @@ service cloud.firestore {
       allow write: if mgr() || role('reg');
     }
 
+    // طلب تعديل البيانات: يكتبه صاحبه لنفسه، ولا يتغير شيء حتى يعتمده التسجيل أو المدير
+    match /reqs/{num} {
+      function ct(k, n) { return N().ch.get(k, '') is string && N().ch.get(k, '').size() <= n; }
+      function judge() { return mgr() || (role('reg') && resource.data.type == 'stu'); }
+      allow get: if hasUser() && myNum() == num;
+      allow read: if seeAll() || (role('reg') && resource.data.type == 'stu');
+      allow create, update: if hasUser() && myNum() == num && N().num == num && N().st == 'new' && N().at == request.time
+        && N().type == get(meRef()).data.type && N().keys().hasOnly(['num', 'type', 'ch', 'st', 'at']) && N().ch is map && N().ch.size() > 0
+        && N().ch.keys().hasOnly(['name', 'grade', 'school', 'city', 'phone', 'who', 'phone2', 'spec', 'job'])
+        && ct('name', 80) && ct('grade', 30) && ct('school', 80) && ct('city', 80) && ct('phone', 20) && ct('who', 20) && ct('phone2', 20) && ct('spec', 80) && ct('job', 80);
+      allow update: if judge() && resource.data.st == 'new' && N().st in ['ok', 'no'] && only(['st', 'why', 'by', 'done']) && txt('why', 160) && N().by == myNum();
+      allow delete: if hasUser() && myNum() == num && resource.data.st == 'new';
+    }
+
     // ---------- الحسابات ----------
     function numRef(n) { return /databases/$(db)/documents/numbers/$(n); }
     match /users/{uid} {
@@ -254,7 +268,7 @@ service cloud.firestore {
     match /fees/{id} {
       allow read: if seeAll() || role('finance') || (hasUser() && resource.data.num == myNum());
       allow create: if role('finance') || (mgr() && N().paid == 0);
-      allow update: if role('finance') || (mgr() && only(['due'])); // المدير يغيّر المهلة مع إعدادات الفصل
+      allow update: if role('finance') || (mgr() && only(['due', 'name'])); // المدير يغيّر المهلة مع إعدادات الفصل
       allow delete: if role('finance');
     }
     match /pays/{id} {
