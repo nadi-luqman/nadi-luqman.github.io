@@ -66,3 +66,14 @@ if (!calm() && !document.hidden) {
   st.run = new Promise(r => { fin = r; play(); setTimeout(() => fin && done(), 6500); });
   setTimeout(() => { if (!hold) return; $(".cur").insertAdjacentHTML("beforeend", '<button class="slow">الاتصال بطيء. إعادة المحاولة</button>'); $(".slow").onclick = () => location.reload(); }, 15000);
 }
+
+// المكان خلف الساعة والبطارية بلون الشاشة نفسها: أخضر مع الافتتاحية وصفحة الدخول، ثم لون خلفية الموقع، وأغمق خلف النوافذ المنبثقة
+const H = document.documentElement, dk = matchMedia("(prefers-color-scheme:dark)"), mix = (c, k) => "#" + c.map((v, i) => Math.round(v * (1 - k) + [8, 20, 16][i] * k).toString(16).padStart(2, "0")).join("");
+const bar = () => {
+  const g = !!$("#boot") || !G().hidden, d = (H.dataset.m || (dk.matches ? "dark" : "light")) === "dark", k = $("body > .tour, body > .cdm") ? 0.66 : $("body > .mdl") ? 0.5 : 0, c = g ? "#42806d" : mix(d ? [12, 20, 17] : [228, 238, 234], k), m = $('meta[name="theme-color"]');
+  H.classList.toggle("grn", g);
+  if (m.content !== c) m.content = c;
+};
+const ob = new MutationObserver(bar);
+ob.observe(document.body, { childList: true }); ob.observe(G(), { attributes: true, attributeFilter: ["hidden"] }); ob.observe(H, { attributes: true, attributeFilter: ["data-m"] });
+dk.addEventListener("change", bar); bar();
