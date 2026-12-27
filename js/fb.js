@@ -42,7 +42,17 @@ export const get = path => (note("g", path), keep(path, async () => {
   const d = await F.getDoc(ref(path));
   return d.exists() ? { id: d.id, ...d.data() } : null;
 }));
-export const list = (path, ...q) => (note("l", path, q), keep(`[]${path}${q.length ? "?" + q.map(x => x.k).join("&") : ""}`, async () => (await F.getDocs(F.query(F.collection(db, path), ...q.map(x => x.c)))).docs.map(d => ({ id: d.id, ...d.data() }))).then(l => l.slice()));
+// ما جاء ضمن قائمة لا يُطلب مرة ثانية وحده: قائمة الأعضاء مثلاً تكفي عن طلب كل عضو
+export const list = (path, ...q) => {
+  note("l", path, q);
+  const k = `[]${path}${q.length ? "?" + q.map(x => x.k).join("&") : ""}`;
+  return keep(k, async () => {
+    const at = Date.now(), L = (await F.getDocs(F.query(F.collection(db, path), ...q.map(x => x.c)))).docs.map(d => ({ id: d.id, ...d.data() }));
+    // إن عُدّل شيء أثناء الطلب تكون القائمة قد أُسقطت من الذاكرة، فلا يُؤخذ منها
+    if (CACHE.has(k)) for (const d of L) if (!CACHE.has(`${path}/${d.id}`)) CACHE.set(`${path}/${d.id}`, { p: Promise.resolve(d), at });
+    return L;
+  }).then(l => l.slice());
+};
 // العدد فقط: قراءة واحدة مهما كثرت السجلات
 export const count = (path, ...q) => (note("c", path, q), keep(`#${path}?${q.map(x => x.k).join("&")}`, async () => (await F.getCountFromServer(F.query(F.collection(db, path), ...q.map(x => x.c)))).data().count));
 const done = path => x => (drop(path), x);

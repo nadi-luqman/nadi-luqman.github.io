@@ -43,9 +43,9 @@ page("rep", "التقرير", async (r, [k, tid], ctx) => {
 // ---------- البيانات المشتركة ----------
 // لكل شعبة: لقاءاتها في المدة، ونسبة حضورها من سجلها هي، ولكل طالب حضوره في كل شعبه
 async function gather(t, g) {
-  const secs = await secsOf(t), Hz = await hifzAll(t, secs);
+  const secs = await secsOf(t), HP = hifzAll(t, secs);
   return Promise.all(secs.map(async (s, i) => {
-    const [st, x, tk] = await Promise.all([list(`sections/${s.id}/st`), get(`sections/${s.id}/x/meets`), get(`sections/${s.id}/x/tasks`)]), all = meetList(x, t.hol), M = all.filter(m => !m.off && inR(m.d, g) && m.d <= today()), T = taskList(tk).filter(k => inR(k.due, g) && k.due <= today());
+    const [st, x, tk] = await Promise.all([list(`sections/${s.id}/st`), get(`sections/${s.id}/x/meets`), get(`sections/${s.id}/x/tasks`)]), Hz = await HP, all = meetList(x, t.hol), M = all.filter(m => !m.off && inR(m.d, g) && m.d <= today()), T = taskList(tk).filter(k => inR(k.due, g) && k.due <= today());
     const own = st.map(z => stats(z, M)), L = st.filter(z => z.on !== false).sort(byName).map(z => { const [z2, A] = joined(z, all), o = stats(z2, A.filter(m => !m.off && inR(m.d, g))), K = T.filter(k => hisTask(k, z)); return { ...z, sec: s, o, kn: K.length, ok: K.filter(k => z.k?.[k.id] === "ok").length }; });
     return { s, st, M, L, done: M.filter(m => m.done).length, att: div(sum(own, o => o.came), sum(own, o => o.base)), tasks: div(sum(L, z => z.ok), sum(L, z => z.kn)), hz: Hz[i] };
   }));

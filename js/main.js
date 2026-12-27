@@ -47,7 +47,7 @@ page("ann", "الإعلانات", async (r, [nw], ctx) => {
 
 // ---------- الحساب ----------
 page("me", "حسابي", async (r, _, ctx) => {
-  const q = await get("private/" + S.num), kv = (a, b) => (b ? `<li><div class="gr mut">${a}</div><b class="b"><bdi>${esc(b)}</bdi></b></li>` : "");
+  const [q] = await Promise.all([get("private/" + S.num), get("reqs/" + S.num).catch(() => null)]), kv = (a, b) => (b ? `<li><div class="gr mut">${a}</div><b class="b"><bdi>${esc(b)}</bdi></b></li>` : "");
   r.innerHTML = `<button class="btn soft" data-card>${ICONS.card}بطاقتي</button>
   <section class="card"><h2>بياناتي</h2><ul class="ls">${kv("الاسم", S.me.name)}${kv("الصف", S.me.grade)}${kv("المدرسة", q?.school)}${kv("السكن", q?.city)}${kv("هاتف التواصل" + (q?.who ? ` (${esc(q.who)})` : ""), S.me.phone)}${kv("هاتف الطالب", q?.phone2)}${kv("التخصص", q?.spec)}${kv("الوظيفة", q?.job)}</ul>${await myReq(q)}</section>
   <section class="card"><h2>المظهر</h2><div class="mt">${modeSeg()}</div></section>

@@ -77,10 +77,10 @@ const editFees = (t, again) => form("الرسوم والخصم", feeF(t), async 
 const editAlerts = (t, again) => form("التنبيهات", ALERTS.map(([k, l]) => ({ k, l, t: "num", req: 1, v: { ...DEFAULTS.alerts, ...t.alerts }[k], half: 1 })), async v => { if (Object.values(v).some(n => n < 1)) return toast("أقل عدد هو 1", true), false; await upd("terms/" + t.id, { alerts: v }); setTerm({ ...t, alerts: v }); toast("حُفظت التنبيهات"); again(); }, { top: '<p class="mut sm">بعد كم مرة يظهر التنبيه للمشرف وللأهل؟</p>' });
 const editQe = (t, again) => form("تقدير التسميع", ["a", "b", "c"].map((k, i) => ({ k, l: `${QG[k]}: حتى كم خطأ؟`, t: "num", req: 1, v: (t.qe || QE)[i] })), async v => { const L = [v.a, v.b, v.c]; if (L.some(n => !Number.isInteger(n)) || L[0] >= L[1] || L[1] >= L[2]) return toast("يجب أن يزيد عدد الأخطاء من تقدير إلى الذي بعده", true), false; await upd("terms/" + t.id, { qe: L }); setTerm({ ...t, qe: L }); toast("حُفظ التقدير"); again(); }, { top: '<p class="mut sm">ما زاد على ذلك تقديره «مقبول». يظهر التقدير للمشرف اقتراحاً، ويستطيع تغييره.</p>' });
 page("term", "الفصل", async (r, [tid], ctx) => {
-  const t = await get("terms/" + tid), secs = (await list("sections", where("term", "==", tid))).sort(byName), P = await people(), stu = P.filter(p => p.type === "stu"), cnts = await Promise.all(secs.map(s => list(`sections/${s.id}/st`).then(l => l.filter(x => x.on !== false))));
+  const Q = list("sections", where("term", "==", tid)).then(l => l.sort(byName));
+  const [t, secs, P, reg, cnts] = await Promise.all([get("terms/" + tid), Q, people(), get("settings/reg"), Q.then(l => Promise.all(l.map(s => list(`sections/${s.id}/st`).then(z => z.filter(x => x.on !== false)))))]), stu = P.filter(p => p.type === "stu");
   const inS = new Set(cnts.flat().map(x => x.num)), free = stu.filter(p => !inS.has(p.num) && !["منسحب", "احتياط"].includes(p.status)).sort(byName), ed = mgr() && t.st !== "closed";
   ctx.head(t.name, TST[t.st][0]);
-  const reg = await get("settings/reg");
   const A = { ...DEFAULTS.alerts, ...t.alerts }, setR = (id, ic, h, d) => `<button class="lr" id="${id}" ${ed ? "" : "disabled"}><span class="ic">${ICONS[ic]}</span><div class="gr"><b>${h}</b><small>${d}</small></div>${ed ? ICONS.chev : ""}</button>`;
   r.innerHTML = `<section class="hero"><div class="hh"><div><h2>${esc(t.name)}</h2><p><bdi>${dmy(t.from)}</bdi> إلى <bdi>${dmy(t.to)}</bdi></p></div><span class="tag hgt">${TST[t.st][0]}</span></div><div class="hs"><div><b>${inS.size}</b><span>طالب</span></div><div><b>${secs.length}</b><span>شعبة</span></div><div><b><bdi>${t.fee}</bdi></b><span>الرسوم (د.أ)</span></div></div></section>
   ${ed && free.length && secs.length ? `<div class="al warn"><span style="flex:1">${cnt(free.length, "طالب", "طالبان", "طلاب", "طالباً")} بلا شعبة</span><button class="btn s" id="as">توزيع</button></div>` : ""}
@@ -202,10 +202,11 @@ page("people", "الأعضاء", async (r, _, ctx) => {
   if ($("#np", r)) $("#np", r).onclick = () => form(PT === "stu" ? "طالب جديد" : "مشرف أو إداري جديد", pf(PT), async v => { const b = okPerson(v); if (b) return toast(b, true), false; const num = await newNum(PT); await savePerson(num, PT, v); toast(`أُضيف برقم ${num}`); go("person/" + num); });
 });
 page("person", "ملف العضو", async (r, [num], ctx) => {
-  const p = await get("people/" + num), full = seeAll() || has("reg"), q = full ? await get("private/" + num) : null, n = await get("numbers/" + num), stu = p.type === "stu", ed = mgr() || (has("reg") && stu);
+  const full = seeAll() || has("reg"), PP = get("people/" + num);
+  const [p, q, n, F, sib, cur] = await Promise.all([PP, full ? get("private/" + num) : null, get("numbers/" + num), list("fees", where("num", "==", num)).catch(() => []), PP.then(p => (p.type === "stu" ? sibs(p) : [])),
+    PP.then(p => (p.sec && seeAll() ? Promise.all([get(`sections/${p.sec}/st/${num}`), get("sections/" + p.sec), get(`sections/${p.sec}/x/meets`)]) : null))]), stu = p.type === "stu", ed = mgr() || (has("reg") && stu);
   ctx.head(p.name, `الرقم ${num}`);
-  const F = await list("fees", where("num", "==", num)).catch(() => []), kv = (a, b) => (b ? `<li><div class="gr mut">${a}</div><b class="b"><bdi>${esc(b)}</bdi></b></li>` : "");
-  const sib = stu ? await sibs(p) : [], cur = p.sec && seeAll() ? await Promise.all([get(`sections/${p.sec}/st/${num}`), get("sections/" + p.sec), get(`sections/${p.sec}/x/meets`)]) : null;
+  const kv = (a, b) => (b ? `<li><div class="gr mut">${a}</div><b class="b"><bdi>${esc(b)}</bdi></b></li>` : "");
   r.innerHTML = `<section class="card"><div class="bt"><h2>${stu ? "طالب" : (p.roles || []).map(x => ROLES[x]?.[0]).join("، ") || "مشرف"}</h2>${stTag(p.status)}</div><ul class="ls">${kv("الصف", p.grade)}${kv("المدرسة", q?.school)}${kv("تاريخ الميلاد", q?.dob && dmy(q.dob))}${kv(q?.idk || "رقم الوثيقة", q?.nid)}${kv("السكن", q?.city)}${kv("هاتف التواصل" + (q?.who ? ` (${q.who})` : ""), p.phone)}${kv("هاتف الطالب", q?.phone2)}${kv("التخصص", q?.spec)}${kv("الوظيفة", q?.job)}${kv("تاريخ التسجيل", p.joined && dmy(p.joined))}${kv("الحساب", n?.on ? "مفعّل" : `غير مفعّل${p.wa ? `، أُرسلت الرسالة ${dm(p.wa)}` : ""}`)}</ul>
   <div class="row"><a class="btn soft" href="tel:${esc(p.phone)}">${ICONS.phone}اتصال</a>${n?.on ? `<a class="btn soft" target="_blank" rel="noopener" href="${esc(waLink(p.phone, "السلام عليكم ورحمة الله\n"))}">${ICONS.wa}واتساب</a>` : `<a class="btn soft" target="_blank" rel="noopener" id="wn" href="${esc(waLink(p.phone, waWelcome(p)))}">${ICONS.wa}رسالة التفعيل</a>`}</div>${ed ? '<div class="row"><button class="btn" id="ed">تعديل البيانات</button></div>' : ""}</section>
   ${sib.length ? `<section class="card"><h2>إخوته في النادي</h2>${sib.map(x => `<a class="lr" href="#person/${x.num}"><div class="gr"><b>${esc(x.name)}</b></div>${ICONS.chev}</a>`).join("")}</section>` : ""}
@@ -257,8 +258,9 @@ page("msgs", "ملاحظات الأهل", async (r, _, ctx) => {
 // ---------- متابعة المشرفين ----------
 export async function supStats(term, P) {
   const secs = await list("sections", where("term", "==", term.id)), t = today(), out = {};
-  for (const s of secs) {
-    const [x, run, att] = await Promise.all([get(`sections/${s.id}/x/meets`), get(`sections/${s.id}/x/run`).catch(() => null), Promise.all((s.staff || []).map(n => get(`staffAtt/${term.id}_${n}`)))]), M = meetList(x, term.hol).filter(m => !m.off && m.d < t), rr = runRate(M, run);
+  const X = await Promise.all(secs.map(s => Promise.all([get(`sections/${s.id}/x/meets`), get(`sections/${s.id}/x/run`).catch(() => null), Promise.all((s.staff || []).map(n => get(`staffAtt/${term.id}_${n}`)))])));
+  for (const [i, s] of secs.entries()) {
+    const [x, run, att] = X[i], M = meetList(x, term.hol).filter(m => !m.off && m.d < t), rr = runRate(M, run);
     (s.staff || []).forEach((n, i) => { const o = (out[n] ||= { num: n, name: P?.find(p => p.num === n)?.name || S.me.name, secs: [], n: 0, tp: 0, done: 0, on: 0, came: 0, reg: 0, late: 0, rn: 0, rk: 0 }); o.secs.push(s.name); o.rn += rr.n; o.rk += rr.ok; for (const m of M) { o.n++; if (m.tp?.length) o.tp++; if (m.done) o.done++; if (m.done && m.savedOn && m.savedOn <= addDays(m.d, 1)) o.on++; const a = att[i]?.r?.[`${s.id}_${m.id}`]; if (a) { o.reg++; if ("pl".includes(a)) o.came++; if (a === "l") o.late++; } } });
   }
   return Object.values(out);

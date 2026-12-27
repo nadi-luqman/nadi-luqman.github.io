@@ -216,7 +216,7 @@ function topicsEditor(m, plan, photo, save) {
 
 // ملف الطالب عند المشرف: الاسم والصف والهاتف فقط، مع حضوره وملاحظاته
 page("stu", "الطالب", async (r, [sid, num], ctx) => {
-  const L = await loadSec(sid), s = await get(`sections/${sid}/st/${num}`), notes = (await list(`sections/${sid}/notes`, where("num", "==", num))).sort((a, b) => b.d.localeCompare(a.d)), o = statsAll(s, L.meets), ed = can(L.sec) && s.on !== false, wk = ed && work(L.sec), X = await hifzCtx(sid, L.term, L.sec), FX = (await fixes(sid)).filter(x => x.k === "q" && x.ref === num);
+  const [L, s, nt, fxs] = await Promise.all([loadSec(sid), get(`sections/${sid}/st/${num}`), list(`sections/${sid}/notes`, where("num", "==", num)), fixes(sid), get(`sections/${sid}/x/hifz`)]), notes = nt.sort((a, b) => b.d.localeCompare(a.d)), o = statsAll(s, L.meets), ed = can(L.sec) && s.on !== false, wk = ed && work(L.sec), X = await hifzCtx(sid, L.term, L.sec), FX = fxs.filter(x => x.k === "q" && x.ref === num);
   ctx.head(s.name, L.sec.name);
   const al = alertsOf(o);
   r.innerHTML = `${s.on === false ? `<div class="al warn">${ICONS.out}<span>${outT(s)}. هذا سجله في ${esc(L.sec.name)}، للاطلاع فقط.</span></div>` : ""}${al.map(a => `<div class="al ${a[0]}">${ICONS.warn}<span>${a[1]}</span></div>`).join("")}
