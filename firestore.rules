@@ -276,8 +276,12 @@ service cloud.firestore {
       allow write: if role('finance');
     }
     match /fund/{id} {
+      // مالية النشاط تُقفل بعد ترحيل صافيها إلى الصندوق (cl في النشاط)
+      function free(d) { return d.get('act', '') == '' || d.get('net', false) == true || get(/databases/$(db)/documents/acts/$(d.act)).data.get('cl', '') == ''; }
       allow read: if seeAll() || role('finance');
-      allow write: if role('finance');
+      allow create: if role('finance') && free(N());
+      allow update: if role('finance') && free(resource.data) && free(N());
+      allow delete: if role('finance') && free(resource.data);
     }
 
     // ---------- مسابقات النادي: يديرها المدير ----------
@@ -339,7 +343,7 @@ service cloud.firestore {
       function live() { return act().st == 'open' && request.time.toMillis() <= act().z; }
       allow read: if hasUser();
       allow create, delete: if mgr();
-      allow update: if mgr() || (hasUser() && only(['n'])
+      allow update: if (mgr() && !N().diff(resource.data).affectedKeys().hasAny(['cl'])) || (role('finance') && only(['cl'])) || (hasUser() && only(['n'])
         && ((N().n == resource.data.n + 1 && (resource.data.cap == 0 || N().n <= resource.data.cap) && !had() && getAfter(regRef()).data.st == 'ok')
           || (N().n == resource.data.n - 1 && had() && getAfter(regRef()).data.st == 'out')));
       match /reg/{num} {
