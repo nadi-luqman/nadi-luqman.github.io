@@ -18,6 +18,7 @@ import "./reports.js";
 import "./run.js";
 import "./my.js";
 import "./card.js";
+import { bindReq, myReq } from "./reqs.js";
 import { mySections } from "./sec.js";
 import { supCard } from "./lead.js";
 import "./money.js";
@@ -48,10 +49,11 @@ page("ann", "الإعلانات", async (r, [nw], ctx) => {
 page("me", "حسابي", async (r, _, ctx) => {
   const q = await get("private/" + S.num), kv = (a, b) => (b ? `<li><div class="gr mut">${a}</div><b class="b"><bdi>${esc(b)}</bdi></b></li>` : "");
   r.innerHTML = `<button class="btn soft" data-card>${ICONS.card}بطاقتي</button>
-  <section class="card"><h2>بياناتي</h2><ul class="ls">${kv("الصف", S.me.grade)}${kv("المدرسة", q?.school)}${kv("السكن", q?.city)}${kv("هاتف التواصل", S.me.phone)}${kv("التخصص", q?.spec)}</ul><p class="mut sm">لتعديل البيانات تواصل مع إدارة النادي.</p></section>
+  <section class="card"><h2>بياناتي</h2><ul class="ls">${kv("الاسم", S.me.name)}${kv("الصف", S.me.grade)}${kv("المدرسة", q?.school)}${kv("السكن", q?.city)}${kv("هاتف التواصل" + (q?.who ? ` (${esc(q.who)})` : ""), S.me.phone)}${kv("هاتف الطالب", q?.phone2)}${kv("التخصص", q?.spec)}${kv("الوظيفة", q?.job)}</ul>${await myReq(q)}</section>
   <section class="card"><h2>المظهر</h2><div class="mt">${modeSeg()}</div></section>
   <section class="card"><button class="lr" id="in"><div class="gr"><b>تثبيت التطبيق على الهاتف</b></div></button><button class="lr" id="tr"><div class="gr"><b>إعادة الجولة التعريفية</b></div></button><button class="lr" id="pw"><div class="gr"><b>تغيير كلمة السر</b></div></button><button class="lr" id="out"><div class="gr"><b style="color:var(--bad)">تسجيل الخروج</b></div></button></section>`;
   $$("[data-m]", r).forEach(b => (b.onclick = () => { setMode(b.dataset.m); ctx.again(); }));
+  bindReq(r, q, ctx.again);
   $("#in", r).onclick = install; $("#tr", r).onclick = tour;
   $("#pw", r).onclick = () => { const s = form("تغيير كلمة السر", [{ k: "old", l: "كلمة السر الحالية", t: "password", req: 1 }, { k: "pw", l: "كلمة سر جديدة", t: "password", req: 1 }, { k: "pw2", l: "تأكيدها", t: "password", req: 1 }], async v => { const b = pwBad(v); if (b) return toast(b, true), false; const u = auth.currentUser; try { await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, v.old)); } catch { return toast("كلمة السر الحالية غير صحيحة", true), false; } await updatePassword(u, v.pw); toast("تغيّرت كلمة السر"); }); $("#f-pw", s.w).closest(".f").insertAdjacentHTML("beforeend", rules); pwFields(s.w); };
   $("#out", r).onclick = leave;

@@ -9,6 +9,7 @@ import { stintsCard } from "./student.js";
 import { bindReply, msgRow, mySections, saveSchedule, schedule } from "./sec.js";
 import { compsTab } from "./comps.js";
 import { runRate } from "./run.js";
+import { openReqs } from "./reqs.js";
 import { QE, QG } from "./hifz.js";
 
 export const people = () => list("people");
@@ -18,14 +19,14 @@ const row = (h, ic, t, d, x = "") => `<a class="lr" href="#${h}"><span class="ic
 
 // كل ما يخص دور صاحب الحساب. تستعمله صفحة الإدارة في الهاتف، والقائمة الجانبية في الكمبيوتر
 export async function leadGroups(side) {
-  const [n, m, mine] = await Promise.all([has("reg") || seeAll() ? list("apps", where("st", "==", "new")).then(l => l.length) : 0, seeAll() ? list("msgs", orderBy("at", "desc"), limit(40)).then(l => l.filter(x => !x.seen).length) : 0, mySections()]);
+  const [n, m, mine, rq] = await Promise.all([has("reg") || seeAll() ? list("apps", where("st", "==", "new")).then(l => l.length) : 0, seeAll() ? list("msgs", orderBy("at", "desc"), limit(40)).then(l => l.filter(x => !x.seen).length) : 0, mySections(), has("reg") || seeAll() ? openReqs().then(l => l.length) : 0]);
   const t = S.term, on = k => t && t[k] !== false, multi = mine.length > 1 || seeAll(), it = (h, ic, t, d, x = "") => ({ h, ic, t, d, x });
   const secG = s => [multi ? esc(s.name) : side ? esc(s.name) : "شعبتي: " + esc(s.name), [it(`sec/${s.id}/meets`, "meetings", "اللقاءات والحضور", "تسجيل الحضور والمحاور والجدول"), side && it("grid/" + s.id, "attendance", "جدول الحضور", ""), it(`sec/${s.id}/st`, "members", "الطلاب", "السجل والملاحظات والتواصل"), it(`sec/${s.id}/tasks`, "tasks", "المهام", "إضافة المهام واعتمادها"), it(`plan/${s.term}/${s.id}`, "plan", "خطة الفصل", "القيمة والسورة لكل أسبوع"), it(`quran/${s.id}`, "notes", "متابعة الحفظ", "تسميع كل طالب ومستواه"), it(`report/${s.id}/all`, "report", "التقارير", "أسبوعي وشهري وللفصل كله"), it(`sec/${s.id}/msgs`, "announce", "رسائل الأهل", "ما وصل للمشرف"), !seeAll() && on("comps") && it(`comps/${s.term}/${s.id}`, "trophy", "المسابقات", "المعايير والتعبئة والترتيب"), !seeAll() && on("honor") && it("honor/" + s.id, "award", "لوحة الشرف", "المتميزون في الحضور والمهام")]];
   return [
     seeAll() && ["الفصل", [t && it("term/" + t.id, "plan", side ? "الفصل والشعب" : esc(t.name), "الشعب والخطة والمسابقات والرسوم والتنبيهات", side ? "" : tag("جارٍ", "ok")), t && it("supatt/" + t.id, "attendance", "حضور المشرفين", "التسجيل، والمشرف البديل"), t && it("shoot/" + t.id, "cam", "جدول التصوير", "محاور كل الشعب، وما سيصوّره الإعلام"), t && it("qall/" + t.id, "notes", "متابعة الحفظ", "تقدم كل الشعب في المطلوب"), t && it("reports/" + t.id, "report", "التقارير", "النادي والحضور والحفظ والمالية وغيرها"), ...(side && t ? [it("plan/" + t.id, "cal", "خطة الفصل"), on("comps") && it("comps/" + t.id, "trophy", "المسابقات"), on("honor") && it("honor", "award", "لوحة الشرف"), it("sups/" + t.id, "overview", "التزام المشرفين")] : []), it("terms", "copy", t ? "كل الفصول" : "الفصول", t ? "الفصل القادم والأرشيف" : "أنشئ الفصل وجهّز شعبه")]],
     ...mine.sort(byName).map(secG),
     mine.length && !seeAll() && ["", [t && it("reports/" + t.id, "report", "تقارير الحضور والحفظ", "لشعبك، بصورة وPDF وExcel"), it("mine", "overview", "التزامي كمشرف", "حضورك وكتابة المحاور")]],
-    ["الأعضاء", [(seeAll() || has("reg")) && it("apps", "apps", "طلبات التسجيل", "مراجعة وقبول واحتياط", n ? tag(n, "bad") : ""), (seeAll() || has("reg") || has("finance")) && it("people", "members", "الأعضاء", "الطلاب والمشرفون والإداريون"), seeAll() && it("msgs", "notes", "ملاحظات الأهل", "ما وصل للإدارة", m ? tag(m, "bad") : "")]],
+    ["الأعضاء", [(seeAll() || has("reg")) && it("apps", "apps", "طلبات التسجيل", "مراجعة وقبول واحتياط", n ? tag(n, "bad") : ""), (seeAll() || has("reg")) && it("reqs", "edit", "طلبات تعديل البيانات", "ما طلب الأعضاء تعديله", rq ? tag(rq, "bad") : ""), (seeAll() || has("reg") || has("finance")) && it("people", "members", "الأعضاء", "الطلاب والمشرفون والإداريون"), seeAll() && it("msgs", "notes", "ملاحظات الأهل", "ما وصل للإدارة", m ? tag(m, "bad") : "")]],
     ["المالية", [((has("finance") && !seeAll()) || (side && seeAll() && t)) && it(t ? "fees/" + t.id : "fees", "fees", "الأقساط", "المطلوب والمدفوع والمتبقي"), (seeAll() || has("finance")) && it("fund", "fund", "صندوق النادي", "الوارد والصادر والرصيد"), !seeAll() && has("finance") && t && it("rep/fin/" + t.id, "report", "تقرير المالية", "الأقساط وحركة الصندوق")]],
     has("media") && !seeAll() && ["الإعلام", [t && it("shoot/" + t.id, "cam", "جدول التصوير", "لقاءات الشعب ومحاورها وأماكنها"), !side && it("ann", "ann", "الإعلانات", "لكل النادي أو لشعبة")]],
     ["النظام", has("admin") ? [it("roles", "roles", "الأدوار", "من يملك أي صلاحية"), it("backup", "copy", "النسخ الاحتياطي", "تنزيل نسخة كاملة أو استعادتها"), it("audit", "audit", "سجل العمليات", "المالية والحذف والأدوار")] : []],
@@ -160,7 +161,7 @@ const newNum = type => runTransaction(db, async tx => {
   tx.set(R, { [k]: n }, { merge: true });
   return String(n).padStart(4, "0");
 });
-async function savePerson(num, type, v, old) {
+export async function savePerson(num, type, v, old) {
   const key = await actKey(num, v.phone, v.dob, v.nid), nid = normId(v.nid), st = type === "stu";
   const pub = { num, name: v.name, type, phone: v.phone, p9: phone9(v.phone), status: v.status || (st ? "مستجد" : "مستمر"), ...(st ? { grade: v.grade || "" } : {}) };
   const prv = { dob: v.dob, idk: v.idk, nid, city: v.city || "", key, ...(st ? { school: v.school || "", who: v.who || "", phone2: v.phone2 || "" } : { spec: v.spec || "", job: v.job || "" }) };
@@ -168,6 +169,8 @@ async function savePerson(num, type, v, old) {
   if (old?.key && old.key !== key) ops.push(["del", "activations/" + old.key]);
   ops.push(["set", "activations/" + key, { num }]);
   if (old && st && old.sec) ops.push(["upd", `sections/${old.sec}/st/${num}`, { name: v.name, grade: v.grade || "", phone: v.phone }]);
+  // الاسم مكتوب أيضاً على أقساطه
+  if (old && mgr() && old.name !== undefined && old.name !== v.name) for (const f of await list("fees", where("num", "==", num)).catch(() => [])) ops.push(["upd", "fees/" + f.id, { name: v.name }]);
   await batch(ops);
 }
 const pf = (type, p = {}) => type === "stu"
@@ -209,7 +212,7 @@ page("person", "ملف العضو", async (r, [num], ctx) => {
   ${p.sec && seeAll() ? `<a class="btn soft" href="#stu/${p.sec}/${num}">حضوره وملاحظاته</a>` : ""}${cur?.[0] ? stintsCard(cur[0], cur[1], meetList(cur[2], S.term?.hol)) : ""}${F.length ? `<section class="card"><h2>الأقساط</h2>${F.map(f => `<a class="lr" href="#fee/${f.id}"><div class="gr"><b>${esc(f.termName)}</b><small>دفع ${money(f.paid)} من ${money(f.net)}</small></div>${ICONS.chev}</a>`).join("")}</section>` : ""}
   ${mgr() ? `<section class="card"><h2>إدارة الحساب</h2>${stu ? '<button class="lr" id="stt"><div class="gr"><b>تغيير الحالة</b><small>مستمر، منقطع، منسحب، احتياط</small></div></button>' : ""}${p.sec ? '<button class="lr" id="mv"><div class="gr"><b>نقل أو إخراج من الشعبة</b><small>ينتقل معه حضوره وحفظه، ويبقى سجل كل شعبة</small></div></button>' : ""}${n?.on ? '<button class="lr" id="rs"><div class="gr"><b>إعادة تعيين كلمة السر</b><small>يفعّل حسابه من جديد ببياناته</small></div></button>' : ""}</section>` : ""}`;
   if ($("#wn", r) && ed) $("#wn", r).addEventListener("click", () => upd("people/" + num, { wa: today() }).catch(() => {}));
-  if (ed) $("#ed", r).onclick = () => form("تعديل البيانات", pf(p.type, { ...p, ...q }), async v => { const b = okPerson(v); if (b) return toast(b, true), false; await savePerson(num, p.type, { ...v, status: p.status }, { ...q, sec: p.sec }); toast("حُفظ التعديل"); ctx.again(); });
+  if (ed) $("#ed", r).onclick = () => form("تعديل البيانات", pf(p.type, { ...p, ...q }), async v => { const b = okPerson(v); if (b) return toast(b, true), false; await savePerson(num, p.type, { ...v, status: p.status }, { ...q, sec: p.sec, name: p.name }); toast("حُفظ التعديل"); ctx.again(); });
   if ($("#stt", r)) $("#stt", r).onclick = () => form("حالة الطالب", [{ k: "s", l: "الحالة", t: "sel", req: 1, o: STATUS, v: p.status }], async v => {
     const out = ["منسحب", "احتياط"].includes(v.s) && p.sec, ops = [["upd", "people/" + num, { status: v.s, ...(v.s === "منسحب" ? { left: today() } : {}), ...(out ? { sec: "", prev: p.sec } : {}) }]];
     if (out) ops.push(["upd", `sections/${p.sec}/st/${num}`, { on: false, phone: "", out: { d: today(), st: v.s } }]);
@@ -294,7 +297,7 @@ page("backup", "النسخ الاحتياطي", async r => {
   };
   $("#b", r).onclick = e => busy(e.currentTarget, async () => {
     const out = {}, take = async c => { for (const { id, ...d } of await list(c)) out[`${c}/${id}`] = d; };
-    for (const c of ["settings", "meta", "people", "private", "numbers", "activations", "users", "apps", "terms", "sections", "msgs", "staffAtt", "fees", "pays", "fund", "ann", "audit", "appStatus", "plans", "comps", "acts"]) await take(c);
+    for (const c of ["settings", "meta", "reqs", "people", "private", "numbers", "activations", "users", "apps", "terms", "sections", "msgs", "staffAtt", "fees", "pays", "fund", "ann", "audit", "appStatus", "plans", "comps", "acts"]) await take(c);
     for (const k of Object.keys(out).filter(k => /^sections\/[^/]+$/.test(k))) for (const c of ["x", "st", "fix", "notes", "msgs", "ann", "comps"]) await take(`${k}/${c}`);
     for (const k of Object.keys(out).filter(k => /(^|\/)comps\/[^/]+$/.test(k))) for (const c of ["fills", "rates", "flags", "joins", "pts", "rank", "mine", "priv", "log"]) await take(`${k}/${c}`);
     for (const k of Object.keys(out).filter(k => /^acts\/[^/]+$/.test(k))) await take(`${k}/reg`);

@@ -57,7 +57,7 @@ export const shorts = mine => {
   return [...L, ...(mine && r !== "sup" ? [["mts", "اللقاءات", "meetings"], ["sts", "الطلاب", "members"], ...(["fin", "reg", "media"].includes(r) ? sup : [])] : [])].map(t => [t[0], t[1], t[2], t[3] || t[0]]);
 };
 // الزر الذي تتبعه كل صفحة ليست في الشريط
-const PAR = { act: ["acts"], acts: ["home"], ann: ["home"], person: ["people"], fee: ["fees"], fees: ["term"], rep: ["reports"], report: ["reports"], comp: ["comps", "term"], meet: ["mts", "term"], grid: ["mts", "term"], stu: ["sts", "term"], tks: ["home"], qrn: ["home"], cps: ["home"], mts: ["home"], sts: ["home"], me: ["home"], msg: ["home"], mine: ["home"], ...Object.fromEntries(["terms", "sec", "supatt", "sups", "qall", "hifz", "plan", "quran", "honor", "comps", "shoot"].map(k => [k, ["term"]])) };
+const PAR = { act: ["acts"], acts: ["home"], ann: ["home"], person: ["people"], reqs: ["people"], fee: ["fees"], fees: ["term"], rep: ["reports"], report: ["reports"], comp: ["comps", "term"], meet: ["mts", "term"], grid: ["mts", "term"], stu: ["sts", "term"], tks: ["home"], qrn: ["home"], cps: ["home"], mts: ["home"], sts: ["home"], me: ["home"], msg: ["home"], mine: ["home"], ...Object.fromEntries(["terms", "sec", "supatt", "sups", "qall", "hifz", "plan", "quran", "honor", "comps", "shoot"].map(k => [k, ["term"]])) };
 export const initial = () => (S.me?.name || "").trim()[0] || "ل";
 const mode = () => document.documentElement.dataset.m || "auto";
 export const setMode = m => { m === "auto" ? delete document.documentElement.dataset.m : (document.documentElement.dataset.m = m); try { localStorage.setItem("lq_mode", m); } catch {} };

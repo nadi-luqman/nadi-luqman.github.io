@@ -9,6 +9,7 @@ import { studentHome } from "./student.js";
 import { loadSec, mySections, supCards, undone } from "./sec.js";
 import { staffHomeComps } from "./comps.js";
 import { bindRun, shootHome } from "./run.js";
+import { openReqs } from "./reqs.js";
 const line = (h, ic, t, d, x = "") => `<a class="lr" href="#${h}"><span class="ic">${ICONS[ic]}</span><div class="gr"><b>${t}</b><small>${d}</small></div>${x}${ICONS.chev}</a>`;
 const newApps = () => list("apps", where("st", "==", "new"));
 const lateFees = async () => (S.term ? (await list("fees", where("term", "==", S.term.id))).map(f => ({ ...f, i: feeInfo(f) })).filter(f => f.i.late > 0).sort((a, b) => b.i.late - a.i.late) : []);
@@ -16,9 +17,10 @@ const lateFees = async () => (S.term ? (await list("fees", where("term", "==", S
 // مدير النادي ومدير المؤسسة
 async function leadHome() {
   const t = S.term, secs = t ? (await list("sections", where("term", "==", t.id))).sort(byName) : [];
-  const [apps, late, msgs, miss, n, comps] = await Promise.all([newApps(), lateFees(), list("msgs", orderBy("at", "desc"), limit(40)).then(l => l.filter(m => !m.seen).length), Promise.all(secs.map(async s => [s, undone(await loadSec(s.id)).length])).then(l => l.filter(x => x[1])), secs.length ? count("people", where("sec", "in", secs.map(s => s.id).slice(0, 30))) : 0, staffHomeComps(secs, true)]);
+  const [apps, late, msgs, miss, n, comps, rq] = await Promise.all([newApps(), lateFees(), list("msgs", orderBy("at", "desc"), limit(40)).then(l => l.filter(m => !m.seen).length), Promise.all(secs.map(async s => [s, undone(await loadSec(s.id)).length])).then(l => l.filter(x => x[1])), secs.length ? count("people", where("sec", "in", secs.map(s => s.id).slice(0, 30))) : 0, staffHomeComps(secs, true), openReqs()]);
   const L = [
     apps.length && line("apps", "apps", "طلبات تسجيل جديدة", "تنتظر المراجعة", tag(apps.length, "bad")),
+    rq.length && line("reqs", "edit", "طلبات تعديل البيانات", "تنتظر المراجعة", tag(rq.length, "bad")),
     ...miss.slice(0, 4).map(([s, k]) => line(`sec/${s.id}/meets`, "meetings", esc(s.name), `${cnt(k, "لقاء", "لقاءان", "لقاءات", "لقاءً")} بلا تسجيل حضور`, tag(k, "warn"))),
     miss.length > 4 && line("sups/" + t.id, "overview", "شعب أخرى لم تسجّل الحضور", "متابعة المشرفين", tag(miss.length - 4, "warn")),
     late.length && line("fees/" + t.id + "/late", "fees", "أقساط متأخرة", money(late.reduce((s, f) => s + f.i.late, 0)), tag(late.length, "warn")),
@@ -28,8 +30,8 @@ async function leadHome() {
   return `${t ? "" : `<section class="card"><h2>لا يوجد فصل جارٍ</h2>${mgr() ? '<a class="btn mt" href="#terms">تجهيز الفصل</a>' : ""}</section>`}${t || L.length ? todo : ""}${comps}${t ? `<section class="card"><a class="lr" href="#term/${t.id}"><div class="gr"><h2>${esc(t.name)}</h2><small>${cnt(n, "طالب", "طالبان", "طلاب", "طالباً")} في ${cnt(secs.length, "شعبة", "شعبتين", "شعب", "شعبة").replace("واحد", "واحدة")}</small></div>${ICONS.chev}</a>${secs.map(s => `<a class="lr" href="#sec/${s.id}"><div class="gr"><b>${esc(s.name)}</b><small>${esc(s.supNames || "بلا مشرف")}</small></div>${ICONS.chev}</a>`).join("")}</section>` : ""}`;
 }
 async function regHome() {
-  const L = (await newApps()).sort((a, b) => (a.at?.seconds || 0) - (b.at?.seconds || 0));
-  return `<section class="card"><div class="bt"><h2>طلبات التسجيل الجديدة</h2>${tag(L.length, L.length ? "bad" : "ok")}</div>${L.length ? `<ul class="ls">${L.slice(0, 5).map(a => `<li><div class="gr"><b class="b">${esc(a.name)}</b><small>الصف ${esc(a.grade)}، ${esc(a.school)}</small></div></li>`).join("")}</ul>` : '<p class="mut mt">لا توجد طلبات تنتظر المراجعة.</p>'}<div class="row">${L.length ? '<a class="btn" href="#apps">مراجعة الطلبات</a>' : ""}<a class="btn soft" href="#people">الأعضاء</a></div></section>`;
+  const [N, rq] = await Promise.all([newApps(), openReqs()]), L = N.sort((a, b) => (a.at?.seconds || 0) - (b.at?.seconds || 0));
+  return `<section class="card"><div class="bt"><h2>طلبات التسجيل الجديدة</h2>${tag(L.length, L.length ? "bad" : "ok")}</div>${L.length ? `<ul class="ls">${L.slice(0, 5).map(a => `<li><div class="gr"><b class="b">${esc(a.name)}</b><small>الصف ${esc(a.grade)}، ${esc(a.school)}</small></div></li>`).join("")}</ul>` : '<p class="mut mt">لا توجد طلبات تنتظر المراجعة.</p>'}<div class="row">${L.length ? '<a class="btn" href="#apps">مراجعة الطلبات</a>' : ""}<a class="btn soft" href="#people">الأعضاء</a></div></section>${rq.length ? `<section class="card">${line("reqs", "edit", "طلبات تعديل البيانات", "تنتظر المراجعة", tag(rq.length, "bad"))}</section>` : ""}`;
 }
 async function finHome() {
   const [late, F] = await Promise.all([lateFees(), list("fund")]), bal = F.reduce((s, x) => s + (x.k === "in" ? x.a : -x.a), 0), last = F.sort((a, b) => b.d.localeCompare(a.d)).slice(0, 5);

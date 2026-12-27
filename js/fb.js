@@ -18,7 +18,7 @@ export const orderBy = (f, d) => ({ k: `~${f}${d || ""}`, a: ["o", f, d], c: F.o
 export const limit = n => ({ k: "#" + n, a: ["l", n], c: F.limit(n) });
 
 // الحد المجاني 50 ألف قراءة يومياً: ما قُرئ يبقى 5 دقائق، والتعديل يمسح مجموعته وحدها
-const CACHE = new Map(), LIVE = /^(\[\])?(apps|appStatus|msgs|numbers|activations|acts|fees|pays)(\/|\?|$)/;
+const CACHE = new Map(), LIVE = /^(\[\])?(apps|reqs|appStatus|msgs|numbers|activations|acts|fees|pays)(\/|\?|$)/;
 export const clearCache = () => CACHE.clear();
 const drop = path => { const up = path.slice(0, path.lastIndexOf("/")); for (const k of CACHE.keys()) if (k === path || k === "[]" + up || k.startsWith("[]" + up + "?")) CACHE.delete(k); };
 const keep = (k, f) => {
