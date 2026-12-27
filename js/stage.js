@@ -74,7 +74,7 @@ const bar = () => {
   H.classList.toggle("grn", g);
   if (m.content !== c) m.content = c;
 };
-if (navigator.standalone) document.body.insertAdjacentHTML("beforeend", '<div class="sbar" aria-hidden="true"></div>');
+if (navigator.standalone) H.classList.add("ios"), document.body.insertAdjacentHTML("beforeend", '<div class="sbar" aria-hidden="true"></div>');
 const ob = new MutationObserver(bar);
 ob.observe(document.body, { childList: true }); ob.observe(G(), { attributes: true, attributeFilter: ["hidden"] }); ob.observe(H, { attributes: true, attributeFilter: ["data-m"] });
 dk.addEventListener("change", bar); bar();
