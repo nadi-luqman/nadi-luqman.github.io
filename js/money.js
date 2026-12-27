@@ -3,7 +3,7 @@ import { audit, batch, get, increment, list, newRef, set, upd, where } from "./f
 import { ICONS } from "./icons.js";
 import { go, page, render, swap, wide } from "./nav.js";
 import { S, has } from "./state.js";
-import { $, $$, D, byName, dayN, dm, dmy, en, esc, fairDue, feeInfo, iso, meetList, money, netOf, today, waLink } from "./util.js";
+import { $, $$, D, addDays, byName, dayN, dm, dmy, en, esc, fairDue, feeInfo, inFund, iso, meetList, money, netOf, today, waLink } from "./util.js";
 import { ask, busy, empty, form, seg, sheet, table, tag, toast } from "./ui.js";
 import { feeCard } from "./student.js";
 import { sibs, terms } from "./lead.js";
@@ -87,13 +87,18 @@ function plan(f, t, save) {
   });
 }
 let FM = "";
+// أنشطة انتهى موعدها ولم يُرحَّل صافيها بعد
+export async function unsent() {
+  const A = (await list("acts").catch(() => [])).filter(a => !a.cl && a.d < today() && a.d >= addDays(today(), -120));
+  return (await Promise.all(A.map(async a => { const M = (await list("fund", where("act", "==", a.id))).filter(x => !x.net); return { a, n: M.length, net: M.reduce((s, x) => s + (x.k === "in" ? x.a : -x.a), 0) }; }))).filter(x => x.n);
+}
 page("fund", "صندوق النادي", async (r, _, ctx) => {
-  const A = (await list("fund")).sort((a, b) => b.d.localeCompare(a.d)), sum = (l, k) => l.filter(x => x.k === k).reduce((s, x) => s + x.a, 0), Ms = [...new Set(A.map(x => x.d.slice(0, 7)))], L = FM ? A.filter(x => x.d.startsWith(FM)) : A;
+  const [F0, AC] = await Promise.all([list("fund"), list("acts")]), open = AC.filter(a => !a.cl).map(a => { const M = F0.filter(x => x.act === a.id && !x.net); return { a, n: M.length, net: M.reduce((s, x) => s + (x.k === "in" ? x.a : -x.a), 0) }; }).filter(x => x.n), A = F0.filter(inFund).sort((a, b) => b.d.localeCompare(a.d)), sum = (l, k) => l.filter(x => x.k === k).reduce((s, x) => s + x.a, 0), Ms = [...new Set(A.map(x => x.d.slice(0, 7)))], L = FM ? A.filter(x => x.d.startsWith(FM)) : A;
   r.innerHTML = `<section class="hero"><img class="fth" src="feather.svg" alt=""><div class="hh"><div><p>الرصيد</p><h2 style="font-size:38px"><bdi>${money(sum(A, "in") - sum(A, "out"))}</bdi></h2></div></div><div class="hs"><div><b><bdi>${money(sum(L, "in"))}</bdi></b><span>وارد</span></div><div><b><bdi>${money(sum(L, "out"))}</bdi></b><span>صادر</span></div></div></section>
   ${fin() ? '<div class="row" style="margin:0"><button class="btn" data-n="in">وارد</button><button class="btn soft" data-n="out">صادر</button></div>' : ""}${Ms.length > 1 ? `<select id="m" aria-label="الشهر"><option value="">كل الأشهر</option>${Ms.map(m => `<option value="${m}" ${m === FM ? "selected" : ""}>شهر ${+m.slice(5)}/${m.slice(0, 4)}</option>`).join("")}</select>` : ""}
-  <section class="card"><h2>الحركات</h2>${L.length ? L.map(x => `<button class="lr" data-e="${x.id}"><div class="gr"><b>${esc(x.t)}</b><small>${dayN(x.d)} <bdi>${dmy(x.d)}</bdi></small></div><b style="color:var(${x.k === "in" ? "--acc" : "--bad"})"><bdi>${x.k === "in" ? "+" : "−"}${money(x.a)}</bdi></b></button>`).join("") : empty("لا توجد حركات بعد.")}</section>`;
+  <section class="card"><h2>الحركات</h2>${L.length ? L.map(x => `<button class="lr" data-e="${x.id}"><div class="gr"><b>${esc(x.t)}</b><small>${dayN(x.d)} <bdi>${dmy(x.d)}</bdi></small></div><b style="color:var(${x.k === "in" ? "--acc" : "--bad"})"><bdi>${x.k === "in" ? "+" : "−"}${money(x.a)}</bdi></b></button>`).join("") : empty("لا توجد حركات بعد.")}</section>${open.length ? `<section class="card"><h2>أنشطة لم تُرحَّل بعد</h2><p class="mut sm">للاطلاع، ولا تدخل في الرصيد.</p>${open.map(x => `<a class="lr" href="#act/${x.a.id}"><div class="gr"><b>${esc(x.a.t)}</b><small><bdi>${dmy(x.a.d)}</bdi></small></div><b style="color:var(${x.net < 0 ? "--bad" : "--acc"})">${x.net < 0 ? "عجز" : "باقي"} <bdi>${money(Math.abs(x.net))}</bdi></b>${ICONS.chev}</a>`).join("")}</section>` : ""}`;
   if ($("#m", r)) $("#m", r).onchange = e => { FM = e.target.value; ctx.again(); };
-  const mv = (k, x) => form(x ? "تعديل الحركة" : k === "in" ? "وارد جديد" : "صادر جديد", [{ k: "t", l: "البيان", req: 1, v: x?.t, max: 100 }, { k: "a", l: "المبلغ (د.أ)", t: "num", req: 1, v: x?.a ?? "", half: 1 }, { k: "d", l: "التاريخ", t: "date", req: 1, v: x?.d || today(), half: 1 }], async v => { if (!v.a) return toast("أدخل المبلغ", true), false; await set("fund/" + (x?.id || newRef("fund").id), { ...v, k, by: S.num, ...(x?.act ? { act: x.act } : {}) }); audit(`${x ? "تعديل " : ""}${k === "in" ? "وارد" : "صادر"} ${money(v.a)}: ${v.t}`); toast("حُفظت الحركة"); ctx.again(); }, x ? { onDel: async () => { if (!(await ask("حذف هذه الحركة من الصندوق؟", "حذف"))) return false; await batch([["del", "fund/" + x.id]]); audit(`حذف حركة ${money(x.a)}: ${x.t}`); ctx.again(); } } : {});
+  const mv = (k, x) => form(x ? "تعديل الحركة" : k === "in" ? "وارد جديد" : "صادر جديد", [{ k: "t", l: "البيان", req: 1, v: x?.t, max: 100 }, { k: "a", l: "المبلغ (د.أ)", t: "num", req: 1, v: x?.a ?? "", half: 1 }, { k: "d", l: "التاريخ", t: "date", req: 1, v: x?.d || today(), half: 1 }], async v => { if (!v.a) return toast("أدخل المبلغ", true), false; await set("fund/" + (x?.id || newRef("fund").id), { ...v, k, by: S.num }); audit(`${x ? "تعديل " : ""}${k === "in" ? "وارد" : "صادر"} ${money(v.a)}: ${v.t}`); toast("حُفظت الحركة"); ctx.again(); }, x ? { onDel: async () => { if (!(await ask("حذف هذه الحركة من الصندوق؟", "حذف"))) return false; await batch([["del", "fund/" + x.id]]); audit(`حذف حركة ${money(x.a)}: ${x.t}`); ctx.again(); } } : {});
   $$("[data-n]", r).forEach(b => (b.onclick = () => mv(b.dataset.n)));
-  $$("[data-e]", r).forEach(b => (b.onclick = () => { const x = A.find(y => y.id === b.dataset.e); if (!fin()) return; x.pay ? toast("هذه دفعة طالب. عدّلها من صفحة أقساطه") : x.num ? toast("هذه دفعة نشاط. عدّلها من صفحة النشاط") : mv(x.k, x); }));
+  $$("[data-e]", r).forEach(b => (b.onclick = () => { const x = A.find(y => y.id === b.dataset.e); if (x.net) return go("act/" + x.act); if (!fin()) return; x.pay ? toast("هذه دفعة طالب. عدّلها من صفحة أقساطه") : mv(x.k, x); }));
 });

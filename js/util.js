@@ -33,6 +33,8 @@ export const money = v => `${(+v || 0).toLocaleString("en-US", { maximumFraction
 export const cnt = (n, one, two, few, many) => (n === 0 ? `لا ${one}` : n === 1 ? `${one} واحد` : n === 2 ? two : n <= 10 ? `${n} ${few}` : `${n} ${many}`);
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 export const byName = (a, b) => String(a.name).localeCompare(b.name, "ar");
+// حركات الأنشطة لها حسابها، ولا يدخل الصندوق منها إلا الصافي بعد ترحيله
+export const inFund = x => !x.act || !!x.net;
 export const waLink = (phone, text) => { const n = phone9(phone); const p = en(phone).replace(/\D/g, ""); const full = p.startsWith("00") ? p.slice(2) : p.startsWith("0") ? "962" + p.slice(1) : p.length === 9 ? "962" + n : p; return `https://wa.me/${full}?text=${encodeURIComponent(text)}`; };
 
 // ---------- اللقاءات ----------

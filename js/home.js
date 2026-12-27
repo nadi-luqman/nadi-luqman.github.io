@@ -3,7 +3,8 @@ import { count, get, limit, list, orderBy, where } from "./fb.js";
 import { ICONS } from "./icons.js";
 import { dot, page, shorts } from "./nav.js";
 import { ROLES, S, has, isMedia, isStu, mgr, seeAll } from "./state.js";
-import { addDays, byName, cnt, dayN, dm, esc, feeInfo, money, today } from "./util.js";
+import { addDays, byName, cnt, dayN, dm, esc, feeInfo, inFund, money, today } from "./util.js";
+import { unsent } from "./money.js";
 import { empty, tag } from "./ui.js";
 import { studentHome } from "./student.js";
 import { loadSec, mySections, supCards, undone } from "./sec.js";
@@ -17,13 +18,14 @@ const lateFees = async () => (S.term ? (await list("fees", where("term", "==", S
 // مدير النادي ومدير المؤسسة
 async function leadHome() {
   const t = S.term, secs = t ? (await list("sections", where("term", "==", t.id))).sort(byName) : [];
-  const [apps, late, msgs, miss, n, comps, rq] = await Promise.all([newApps(), lateFees(), list("msgs", orderBy("at", "desc"), limit(40)).then(l => l.filter(m => !m.seen).length), Promise.all(secs.map(async s => [s, undone(await loadSec(s.id)).length])).then(l => l.filter(x => x[1])), secs.length ? count("people", where("sec", "in", secs.map(s => s.id).slice(0, 30))) : 0, staffHomeComps(secs, true), openReqs()]);
+  const [apps, late, msgs, miss, n, comps, rq, us] = await Promise.all([newApps(), lateFees(), list("msgs", orderBy("at", "desc"), limit(40)).then(l => l.filter(m => !m.seen).length), Promise.all(secs.map(async s => [s, undone(await loadSec(s.id)).length])).then(l => l.filter(x => x[1])), secs.length ? count("people", where("sec", "in", secs.map(s => s.id).slice(0, 30))) : 0, staffHomeComps(secs, true), openReqs(), has("finance") ? unsent() : []]);
   const L = [
     apps.length && line("apps", "apps", "طلبات تسجيل جديدة", "تنتظر المراجعة", tag(apps.length, "bad")),
     rq.length && line("reqs", "edit", "طلبات تعديل البيانات", "تنتظر المراجعة", tag(rq.length, "bad")),
     ...miss.slice(0, 4).map(([s, k]) => line(`sec/${s.id}/meets`, "meetings", esc(s.name), `${cnt(k, "لقاء", "لقاءان", "لقاءات", "لقاءً")} بلا تسجيل حضور`, tag(k, "warn"))),
     miss.length > 4 && line("sups/" + t.id, "overview", "شعب أخرى لم تسجّل الحضور", "متابعة المشرفين", tag(miss.length - 4, "warn")),
     late.length && line("fees/" + t.id + "/late", "fees", "أقساط متأخرة", money(late.reduce((s, f) => s + f.i.late, 0)), tag(late.length, "warn")),
+    ...us.map(usLine),
     msgs && line("msgs", "notes", "ملاحظات من الأهل", "لم تُقرأ بعد", tag(msgs, "bad")),
   ].filter(Boolean);
   const todo = `<section class="card"><h2>${mgr() ? "يحتاج إلى عملك" : "يحتاج إلى متابعة"}</h2>${L.join("") || '<p class="mut mt">لا شيء ينتظرك الآن.</p>'}</section>`;
@@ -33,9 +35,10 @@ async function regHome() {
   const [N, rq] = await Promise.all([newApps(), openReqs()]), L = N.sort((a, b) => (a.at?.seconds || 0) - (b.at?.seconds || 0));
   return `<section class="card"><div class="bt"><h2>طلبات التسجيل الجديدة</h2>${tag(L.length, L.length ? "bad" : "ok")}</div>${L.length ? `<ul class="ls">${L.slice(0, 5).map(a => `<li><div class="gr"><b class="b">${esc(a.name)}</b><small>الصف ${esc(a.grade)}، ${esc(a.school)}</small></div></li>`).join("")}</ul>` : '<p class="mut mt">لا توجد طلبات تنتظر المراجعة.</p>'}<div class="row">${L.length ? '<a class="btn" href="#apps">مراجعة الطلبات</a>' : ""}<a class="btn soft" href="#people">الأعضاء</a></div></section>${rq.length ? `<section class="card">${line("reqs", "edit", "طلبات تعديل البيانات", "تنتظر المراجعة", tag(rq.length, "bad"))}</section>` : ""}`;
 }
+const usLine = x => line("act/" + x.a.id, "star", "نشاط لم يُرحَّل: " + esc(x.a.t), `${x.net < 0 ? "عجز" : "باقي"} ${money(Math.abs(x.net))}`);
 async function finHome() {
-  const [late, F] = await Promise.all([lateFees(), list("fund")]), bal = F.reduce((s, x) => s + (x.k === "in" ? x.a : -x.a), 0), last = F.sort((a, b) => b.d.localeCompare(a.d)).slice(0, 5);
-  return `<section class="hero"><img class="fth" src="feather.svg" alt=""><div class="hh"><div><p>رصيد الصندوق</p><h2 style="font-size:34px"><bdi>${money(bal)}</bdi></h2></div></div><div class="row"><a class="btn white" href="#fees">الأقساط</a><a class="btn hg" href="#fund">الصندوق</a></div></section>
+  const [late, F, us] = await Promise.all([lateFees(), list("fund").then(l => l.filter(inFund)), unsent()]), bal = F.reduce((s, x) => s + (x.k === "in" ? x.a : -x.a), 0), last = F.sort((a, b) => b.d.localeCompare(a.d)).slice(0, 5);
+  return `<section class="hero"><img class="fth" src="feather.svg" alt=""><div class="hh"><div><p>رصيد الصندوق</p><h2 style="font-size:34px"><bdi>${money(bal)}</bdi></h2></div></div><div class="row"><a class="btn white" href="#fees">الأقساط</a><a class="btn hg" href="#fund">الصندوق</a></div></section>${us.length ? `<section class="card">${us.map(usLine).join("")}</section>` : ""}
   <section class="card"><div class="bt"><h2>أقساط متأخرة</h2>${tag(late.length, late.length ? "bad" : "ok")}</div>${late.length ? late.slice(0, 6).map(f => `<a class="lr" href="#fee/${f.id}"><div class="gr"><b>${esc(f.name)}</b><small>متأخر ${money(f.i.late)}</small></div>${ICONS.chev}</a>`).join("") + (late.length > 6 ? `<a class="btn soft mt" href="#fees/${S.term.id}/late">كل المتأخرين</a>` : "") : '<p class="mut mt">لا يوجد متأخرون.</p>'}</section>
   <section class="card"><h2>آخر الحركات</h2>${last.length ? `<ul class="ls">${last.map(x => `<li><div class="gr">${esc(x.t)}<small>${dayN(x.d)} <bdi>${dm(x.d)}</bdi></small></div><b style="color:var(${x.k === "in" ? "--acc" : "--bad"})"><bdi>${x.k === "in" ? "+" : "−"}${money(x.a)}</bdi></b></li>`).join("")}</ul>` : '<p class="mut mt">لا توجد حركات بعد.</p>'}</section>`;
 }

@@ -3,7 +3,7 @@ import { get, list, where } from "./fb.js";
 import { ICONS } from "./icons.js";
 import { go, page } from "./nav.js";
 import { S, has, isStu, seeAll } from "./state.js";
-import { $, $$, byName, cnt, dmy, esc, feeInfo, hisTask, joined, meetList, stats, today } from "./util.js";
+import { $, $$, byName, cnt, dmy, esc, feeInfo, hisTask, inFund, joined, meetList, stats, today } from "./util.js";
 import { empty } from "./ui.js";
 import { taskList } from "./student.js";
 import { mySections } from "./sec.js";
@@ -53,7 +53,7 @@ async function gather(t, g) {
 const who = async ids => Object.fromEntries((await Promise.all(ids.map(n => get("people/" + n).catch(() => null)))).filter(Boolean).map(p => [p.num, p.name]));
 
 async function club(t, g) {
-  const [A, F, fund] = await Promise.all([gather(t, g), list("fees", where("term", "==", t.id)), list("fund")]), L = A.flatMap(a => a.L), I = F.map(f => ({ ...f, i: feeInfo(f) })), fd = fund.filter(x => inR(x.d, g)), all = div(sum(A.flatMap(a => a.st.map(z => stats(z, a.M))), o => o.came), sum(A.flatMap(a => a.st.map(z => stats(z, a.M))), o => o.base));
+  const [A, F, fund] = await Promise.all([gather(t, g), list("fees", where("term", "==", t.id)), list("fund")]), L = A.flatMap(a => a.L), I = F.map(f => ({ ...f, i: feeInfo(f) })), fd = fund.filter(x => inFund(x) && inR(x.d, g)), all = div(sum(A.flatMap(a => a.st.map(z => stats(z, a.M))), o => o.came), sum(A.flatMap(a => a.st.map(z => stats(z, a.M))), o => o.base));
   return [
     { k: [["الطلاب", L.length], ["الشعب", A.length], ["الحضور", { p: all }], ["إنجاز المهام", { p: div(sum(L, z => z.ok), sum(L, z => z.kn)) }], ["إنجاز الحفظ", { p: avg(A.map(a => a.hz.pct)) }], ["لقاءات مسجّلة", `${sum(A, a => a.done)} من ${sum(A, a => a.M.length)}`]] },
     { v: 1, h: "مقارنة الشعب", t: [["الشعبة", "الطلاب", "الحضور", "المهام", "الحفظ"], ...A.map(a => [a.s.name, a.L.length, { p: a.att }, { p: a.tasks }, { p: a.hz.pct }])], a: A.map(a => `report/${a.s.id}/all`) },
@@ -95,11 +95,12 @@ async function sups(t, g) {
   ];
 }
 async function fin(t, g) {
-  const [F0, fund] = await Promise.all([list("fees", where("term", "==", t.id)), list("fund")]), F = F0.map(f => ({ ...f, i: feeInfo(f) })).sort(byName), late = F.filter(f => f.i.late > 0).sort((a, b) => b.i.late - a.i.late), D = fund.filter(x => inR(x.d, g)).sort((a, b) => a.d.localeCompare(b.d)), of = (L, k) => sum(L.filter(x => x.k === k), x => x.a);
+  const [F0, all, AC] = await Promise.all([list("fees", where("term", "==", t.id)), list("fund"), list("acts")]), fund = all.filter(inFund), wait = AC.filter(a => !a.cl).map(a => [a, all.filter(x => x.act === a.id && !x.net)]).filter(x => x[1].length), F = F0.map(f => ({ ...f, i: feeInfo(f) })).sort(byName), late = F.filter(f => f.i.late > 0).sort((a, b) => b.i.late - a.i.late), D = fund.filter(x => inR(x.d, g)).sort((a, b) => a.d.localeCompare(b.d)), of = (L, k) => sum(L.filter(x => x.k === k), x => x.a);
   return [
     { k: [["المطلوب للفصل", { m: sum(F, f => f.net) }], ["المدفوع", { m: sum(F, f => f.paid) }], ["الباقي", { m: sum(F, f => f.i.rest) }], ["وارد المدة", { m: of(D, "in") }], ["صادر المدة", { m: of(D, "out") }], ["رصيد الصندوق", { m: of(fund, "in") - of(fund, "out") }]] },
     { h: "المتأخرون (د.أ)", e: "لا يوجد متأخرون.", t: [["الاسم", "المطلوب", "المدفوع", "المتأخر"], ...late.map(f => [f.name, { m: f.net }, { m: f.paid }, { m: f.i.late }])], a: late.map(f => "fee/" + f.id) },
     { h: "حركة الصندوق (د.أ)", t: [["البيان", "التاريخ", "وارد", "صادر"], ...D.map(x => [x.t, dmy(x.d), x.k === "in" ? { m: x.a } : "", x.k === "out" ? { m: x.a } : ""])] },
+    ...(wait.length ? [{ h: "أنشطة لم تُرحَّل بعد (د.أ)", t: [["النشاط", "التاريخ", "الصافي"], ...wait.map(([a, M]) => [a.t, dmy(a.d), { m: of(M, "in") - of(M, "out") }])], a: wait.map(x => "act/" + x[0].id) }] : []),
     { x: 1, h: "أقساط كل الطلاب", t: [["الاسم", "الرقم", "الرسوم", "الخصم", "السبب", "المطلوب", "المدفوع", "الباقي", "المتأخر", "طريقة الدفع"], ...F.map(f => [f.name, f.num, { m: f.base }, { m: f.base - f.net }, f.dnote || "", { m: f.net }, { m: f.paid }, { m: f.i.rest }, { m: f.i.late }, f.plan?.length ? "تقسيط" : "دفعة واحدة"])] },
   ];
 }
@@ -115,7 +116,7 @@ async function mem(t, g) {
   ];
 }
 async function act(t, g) {
-  const [A, fund, secs] = await Promise.all([list("acts"), list("fund"), secsOf(t)]), AL = await Promise.all(A.filter(a => inR(a.d, g)).sort((a, b) => a.d.localeCompare(b.d)).map(async a => { const R = (await list(`acts/${a.id}/reg`)).filter(x => x.st === "ok"), M = fund.filter(x => x.act === a.id), v = R.filter(x => x.rate), i = sum(M.filter(x => x.k === "in"), x => x.a), o = sum(M.filter(x => x.k === "out"), x => x.a); return { a, n: R.length, c: R.filter(x => x.came).length, r: v.length ? (sum(v, x => x.rate) / v.length).toFixed(1) : "", i, o }; }));
+  const [A, fund, secs] = await Promise.all([list("acts"), list("fund"), secsOf(t)]), AL = await Promise.all(A.filter(a => inR(a.d, g)).sort((a, b) => a.d.localeCompare(b.d)).map(async a => { const R = (await list(`acts/${a.id}/reg`)).filter(x => x.st === "ok"), M = fund.filter(x => x.act === a.id && !x.net), v = R.filter(x => x.rate), i = sum(M.filter(x => x.k === "in"), x => x.a), o = sum(M.filter(x => x.k === "out"), x => x.a); return { a, n: R.length, c: R.filter(x => x.came).length, r: v.length ? (sum(v, x => x.rate) / v.length).toFixed(1) : "", i, o }; }));
   const day = n => new Date(n * 864e5).toISOString().slice(0, 10), C = await Promise.all((await staffComps(secs, true, t)).filter(c => c.st !== "draft" && day(c.fd) <= g.z && day(c.td) >= g.a).map(async c => ({ c, top: await topOf(c).catch(() => []) })));
   return [
     { k: [["الأنشطة", AL.length], ["المسجّلون", sum(AL, x => x.n)], ["حضروا", sum(AL, x => x.c)], ["صافي الأنشطة", { m: sum(AL, x => x.i - x.o) }], ["المسابقات", C.length], ["انتهت", C.filter(x => x.c.done).length]] },

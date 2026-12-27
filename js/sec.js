@@ -185,7 +185,7 @@ page("meet", "اللقاء", async (r, [sid, mid, tab], ctx) => {
     });
   };
 });
-export const waAbsent = (s, m) => `السلام عليكم ورحمة الله\nنطمئن على ${s.name.split(" ")[0]}، فقد غاب عن لقاء ${dayN(m.d)} ${dm(m.d)}. نرجو أن يكون بخير، وننتظره في اللقاء القادم.\nنادي لقمان التربوي`;
+export const waAbsent = (s, m) => { const n = s.name.split(" ")[0], d = `${dayN(m.d)} ${dm(m.d)}`; return `السلام عليكم ورحمة الله\n${s.r?.[m.id] === "x" ? `وصلنا عذر ${n} عن لقاء ${d}. نرجو له السلامة` : `نطمئن على ${n}، فقد غاب عن لقاء ${d}. نرجو أن يكون بخير`}، وننتظره في اللقاء القادم.\nنادي لقمان التربوي`; };
 // محاور اللقاء: كل محور يبدأ حيث انتهى الذي قبله، ويمكن تغييره وترتيبه وحذفه
 function topicsEditor(m, plan, photo, save) {
   let T = (m.tp || []).map((x, i) => { const k = keyOf(x, i); return { ...x, i: k, ph: k in photo, pn: photo[k] || "" }; });
