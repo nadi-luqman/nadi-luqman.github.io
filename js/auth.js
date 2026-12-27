@@ -140,7 +140,7 @@ function fit() {
   if (WD.matches) { G().style.removeProperty("--ch"); G().style.removeProperty("--s"); vw = 0; return; }
   if (v !== "login" || G().hidden || !$(".gx") || (vw === innerWidth && /INPUT|SELECT/.test(document.activeElement.tagName) && G().dataset.fit)) return;
   vw = innerWidth; G().dataset.fit = 1;
-  const gp = parseFloat(getComputedStyle(G()).getPropertyValue("--gp")), x = $(".gx"), h = $(".gc").offsetHeight + x.offsetHeight + parseFloat(getComputedStyle(x).marginTop) + gp * 2 + 1, ch = Math.max(118, Math.min(360, innerHeight - h));
+  const gp = parseFloat(getComputedStyle(G()).getPropertyValue("--gp")), x = $(".gx"), h = $(".gc").offsetHeight + x.offsetHeight + parseFloat(getComputedStyle(x).marginTop) + gp * 2 + 1, sa = parseFloat(getComputedStyle($("#app")).paddingTop) - 12 || 0, ch = Math.max(118, Math.min(360, innerHeight - h - sa));
   G().style.setProperty("--ch", ch + "px"); G().style.setProperty("--s", Math.min(1.12, (ch - 34) / 230).toFixed(3));
 }
 addEventListener("resize", () => fit());
