@@ -30,6 +30,8 @@ body:has(#auth:not([hidden]):not(.op)) .art{background-image:none!important}
 .wait #quill{animation:qw 1.1s ease-in-out infinite alternate}@keyframes qw{to{transform:translateY(-9px)}}#auth .slow{position:absolute;left:50%;bottom:calc(40px + env(safe-area-inset-bottom));transform:translateX(-50%);white-space:nowrap;min-height:46px;padding:0 20px;border-radius:23px;border:0;background:#fff4ee;color:#2a5f50;font-weight:600}
 /* الآيفون من الأيقونة: الساعة بيضاء دائماً، فيُعتَّم ما خلفها قليلاً في الوضع الفاتح ويتلاشى قبل العنوان. الداكن لا يحتاجه */
 .sbar{position:fixed;inset:0 0 auto;height:calc(env(safe-area-inset-top,0px) + 30px);z-index:5;pointer-events:none;background:linear-gradient(#1d222188,#1d222170 45%,#1d222100)}
+/* ارتفاع الصفحة في الآيفون أقصر أحياناً من الشاشة، فتُمَد الخلفية تحت آخرها حتى لا تظهر مقصوصة */
+.ios .art{bottom:-80px}.ios #auth:is(.op,.intro){overflow:visible}.ios #auth:is(.op,.intro) .cur{height:calc(100dvh + 80px)}.ios #auth.op.up{transform:translateY(calc(-102% - 90px))}
 @media(prefers-color-scheme:dark){:root:not([data-m=light]) .sbar{display:none}}:root[data-m=dark] .sbar{display:none}html.grn:not(:has(#auth.op)) .sbar{display:none}
 /* الكمبيوتر: لوحة الشعار في اليمين، والنموذج بجانبها */
 @media(min-width:1000px){
