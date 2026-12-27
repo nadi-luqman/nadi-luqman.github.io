@@ -58,10 +58,27 @@ page("me", "حسابي", async (r, _, ctx) => {
   $("#pw", r).onclick = () => { const s = form("تغيير كلمة السر", [{ k: "old", l: "كلمة السر الحالية", t: "password", req: 1 }, { k: "pw", l: "كلمة سر جديدة", t: "password", req: 1 }, { k: "pw2", l: "تأكيدها", t: "password", req: 1 }], async v => { const b = pwBad(v); if (b) return toast(b, true), false; const u = auth.currentUser; try { await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, v.old)); } catch { return toast("كلمة السر الحالية غير صحيحة", true), false; } await updatePassword(u, v.pw); toast("تغيّرت كلمة السر"); }); $("#f-pw", s.w).closest(".f").insertAdjacentHTML("beforeend", rules); pwFields(s.w); };
   $("#out", r).onclick = leave;
 });
+// التثبيت: لا يسمح أي هاتف بإضافة الأيقونة تلقائياً. الأندرويد له زر، والآيفون خطوات، والمتصفح داخل تطبيق آخر لا يستطيع التثبيت
+const UA = navigator.userAgent, IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1), AND = /Android/.test(UA);
+const installed = () => matchMedia("(display-mode:standalone)").matches || !!navigator.standalone, inApp = () => /FBAN|FBAV|FB_IAB|Instagram|Snapchat|musical_ly|BytedanceWebview/i.test(UA) || (AND && /; wv\)/.test(UA)) || (IOS && !/Macintosh/.test(UA) && !/Safari\//.test(UA));
 function install() {
-  if (matchMedia("(display-mode:standalone)").matches) return toast("التطبيق مثبّت على جهازك");
-  if (window.__inst) return window.__inst.prompt();
-  sheet("تثبيت التطبيق", /iPhone|iPad/.test(navigator.userAgent) ? "<ol><li>افتح الموقع من Safari.</li><li>اضغط زر المشاركة.</li><li>اختر «إضافة إلى الشاشة الرئيسية».</li></ol>" : "<ol><li>افتح قائمة المتصفح (النقاط الثلاث).</li><li>اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».</li></ol>");
+  if (installed()) return toast("التطبيق مثبّت على جهازك");
+  LS.s("lq_inst", "1");
+  const app = inApp(), e = !app && window.__inst, link = location.origin + location.pathname, li = a => `<ol class="ins">${a.map(([k, t]) => `<li><span class="ic">${k}</span><b>${t}</b></li>`).join("")}</ol>`, dots = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.500v.01M12 12v.01M12 18.500v.01" stroke-width="3.500"/></svg>', add = "اختر «إضافة إلى الشاشة الرئيسية»";
+  const body = app ? `<p>أنت تتصفح من داخل تطبيق آخر، ولا يمكن التثبيت منه. انسخ الرابط وافتحه في ${IOS ? "Safari" : "Chrome"}.</p><button class="btn" data-cp>نسخ الرابط</button>`
+    : e ? '<button class="btn" data-go>تثبيت الآن</button>'
+    : IOS ? li([[ICONS.share, "اضغط زر المشاركة في المتصفح"], [ICONS.plus, add], [ICONS.check, "اضغط «إضافة»"]]) + '<p class="mut sm">إن لم يظهر زر المشاركة فاضغط زر النقاط الثلاث أولاً. وقد يُطلب منك تسجيل الدخول مرة واحدة عند فتح التطبيق من أيقونته.</p>'
+    : li([[dots, "افتح قائمة المتصفح"], [ICONS.plus, "اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»"], [ICONS.check, "أكّد الإضافة"]]);
+  const s = sheet("ثبّت التطبيق على هاتفك", `<div class="insh"><img src="app-180.png" alt="" width="64" height="64"><p>يفتح من أيقونته مباشرة، بلا شريط المتصفح.</p></div>${body}<button class="btn soft" data-later>${app || e ? "لاحقاً" : "فهمت"}</button><p class="mut sm">تجد التثبيت في أي وقت في صفحة حسابك.</p>`);
+  $("[data-later]", s.w).onclick = s.close;
+  if ($("[data-cp]", s.w)) $("[data-cp]", s.w).onclick = async () => { try { await navigator.clipboard.writeText(link); toast("نُسخ الرابط"); } catch { toast(link); } };
+  if ($("[data-go]", s.w)) $("[data-go]", s.w).onclick = async () => { s.close(); window.__inst = null; try { await e.prompt(); } catch {} };
+}
+// تُعرض مرة واحدة على الهاتف: بعد أول دخول وانتهاء الجولة، ولا تقاطع نافذة أخرى
+function offer(n = 0) {
+  if (!S.user || n > 40 || !(IOS || AND) || wide() || installed() || LS.g("lq_inst")) return;
+  if ($(".mdl,.tour,.cdm") || !$("#auth").hidden || !/^#?(home)?$/.test(location.hash)) return void setTimeout(offer, 1500, n + 1);
+  install();
 }
 // الجولة: لكل دور خطواته وكلامه. في الهاتف تتبع الشريط والاختصارات، وفي الكمبيوتر القائمة الجانبية
 const tourKey = () => (wide() ? "lq_t2w_" : "lq_t2_") + S.num;
@@ -84,7 +101,7 @@ function tour() {
   if (location.hash.slice(1) !== "home") location.hash = "home";
   const T = tourSteps(), w = document.createElement("div"); let i = 0; w.className = "tour"; document.body.append(w); LS.s(tourKey(), "1");
   w.innerHTML = '<div class="ho"></div><div class="tb" role="dialog" aria-modal="true"></div>';
-  const end = () => { w.remove(); removeEventListener("resize", d); removeEventListener("keydown", key, true); }, to = n => { if (n < 0) return; if (n >= T.length) return end(); i = n; d(); };
+  const end = () => { w.remove(); removeEventListener("resize", d); removeEventListener("keydown", key, true); setTimeout(offer, 700); }, to = n => { if (n < 0) return; if (n >= T.length) return end(); i = n; d(); };
   const key = e => { const k = { ArrowLeft: 1, ArrowRight: -1 }[e.key]; if (e.key === "Escape") { e.stopPropagation(); end(); } else if (k) { e.preventDefault(); to(Math.min(T.length - 1, i + k)); } };
   // الشرح لا يخرج من الشاشة: تحت العنصر أو فوقه، وبجانبه إن كان في القائمة الجانبية
   const d = () => {
@@ -127,7 +144,7 @@ async function enter(u) {
     if (isStu()) compsDot();
     anns().then(l => { if (l[0] && LS.g("lq_ann") !== l[0].d + l[0].id && !location.hash.startsWith("#ann")) { S.dots.ann = true; dot(); } }).catch(() => {});
     await up; S.op = null;
-    if (!LS.g(tourKey()) && !window.__notour) setTimeout(tour, 500);
+    if (!LS.g(tourKey()) && !window.__notour) setTimeout(tour, 500); else setTimeout(offer, 1800);
   } catch (e) { console.error(e); dead = true; $("#boot")?.remove(); lift(); $("#app").hidden = false; $("#main").innerHTML = '<div class="card empty"><p>تعذّر الاتصال. تأكد من الإنترنت.</p><button class="btn mt" onclick="location.reload()">إعادة المحاولة</button></div>'; }
 }
 window.__enter = enter;
