@@ -20,7 +20,7 @@ export const limit = n => ({ k: "#" + n, a: ["l", n], c: F.limit(n) });
 // الحد المجاني 50 ألف قراءة يومياً: ما قُرئ يبقى 5 دقائق، والتعديل يمسح مجموعته وحدها
 const CACHE = new Map(), LIVE = /^(\[\])?(apps|reqs|appStatus|msgs|numbers|activations|acts|fees|pays)(\/|\?|$)/;
 export const clearCache = () => CACHE.clear();
-const drop = path => { const up = path.slice(0, path.lastIndexOf("/")); for (const k of CACHE.keys()) if (k === path || k === "[]" + up || k.startsWith("[]" + up + "?")) CACHE.delete(k); };
+export const drop = path => { const up = path.slice(0, path.lastIndexOf("/")); for (const k of CACHE.keys()) if (k === path || k === "[]" + up || k.startsWith("[]" + up + "?")) CACHE.delete(k); };
 const keep = (k, f) => {
   const c = CACHE.get(k);
   if (c && Date.now() - c.at < (LIVE.test(k) ? 60000 : 300000)) return c.p;

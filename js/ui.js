@@ -43,6 +43,14 @@ const dobIn = (a, v) => {
 };
 export const dobShow = root => $$(".dob", root).forEach(w => { const [y, m, d] = $("input", w).value.split("-"); if (d) for (const [k, x] of [["y", y], ["m", m], ["d", d]]) $(`[data-dob=${k}]`, w).value = x; });
 const onDob = e => { const w = e.target.closest?.(".dob"); if (!w) return; if (e.target.matches("input")) return dobShow(w.parentNode); const [d, m, y] = ["d", "m", "y"].map(k => $(`[data-dob=${k}]`, w).value); $("input", w).value = d && m && y && dobOK(y, m, d) ? `${y}-${m}-${d}` : ""; };
+// كل رقم يُكتب بالعربية يصبح إنجليزياً في الخانة نفسها أثناء الكتابة، قبل أن تقرأه الصفحة. لوحات الحروف تكتب على مرحلتين، فيُنتظر انتهاؤها
+const digits = e => {
+  const i = e.target; if (e.isComposing || !i.matches?.("input,textarea") || /^(checkbox|radio|file|date|time|range|color|number)$/.test(i.type)) return;
+  const dec = /decimal|numeric/.test(i.inputMode), f = v => (dec ? en(v).replace(/[٫،]/g, ".").replace(/٬/g, "") : en(v)), v = f(i.value); if (v === i.value) return;
+  const a = i.selectionStart, k = a == null ? 0 : f(i.value.slice(0, a)).length; i.value = v; try { if (a != null && document.activeElement === i) i.setSelectionRange(k, k); } catch {}
+  if (e.type !== "input") i.dispatchEvent(new Event("input", { bubbles: true }));
+};
+["input", "compositionend", "change"].forEach(k => addEventListener(k, digits, true));
 addEventListener("change", onDob); addEventListener("input", onDob);
 // حقل واحد: {k,l,t,v,o,req,h}
 export const field = f => {

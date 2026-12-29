@@ -1,5 +1,5 @@
 // المسابقات كما في نظام العشيرة: أقسام ومعايير، وتعبئة يومية ضمن وقت محدد، وترتيب يُحسب ويُنشر، وانضمام تلقائي أو اختياري
-import { audit, batch, db, get, list, newRef, ref, runTransaction, serverTimestamp, where } from "./fb.js";
+import { audit, batch, db, drop, get, list, newRef, ref, runTransaction, serverTimestamp, where } from "./fb.js";
 import { DAY, PERIODS, PLAY_STATUS, answered, annOf, critMax, critPts, critsOn, dayMax, dayPts, dnNow, dnOf, hm, isoOf, lastAnn, lastClosed, openDay, parseA, peopleOf, publish, spanOf, standings, verAt, wdOf, winOf } from "./comp-core.js";
 import { ICONS } from "./icons.js";
 import { dot, go, page, swap, upOf } from "./nav.js";
@@ -41,7 +41,7 @@ async function saveFill(c, dn, a) {
   if (navigator.onLine === false) throw new Error("offline");
   const k = P(c, "fills", `${dn}_${S.num}`);
   await runTransaction(db, async t => { t.set(ref(k), { num: S.num, dn, a: JSON.stringify(a), at: serverTimestamp() }); });
-  const f = await get(k); if (f) Object.assign(f, { a: JSON.stringify(a), dn }); // الذاكرة القصيرة
+  drop(k); // تنسى الذاكرة القصيرة ما قبل الحفظ، وإلا بقي أول حفظ في اليوم «لم تبدأ بعد» في الرئيسية
 }
 const logOp = (c, t, note = "", num = "") => ["set", P(c, "log", cid()), { t, note: String(note).replace(/<[^>]*>/g, "").slice(0, 300), num, by: S.num, byName: S.me.name, at: serverTimestamp() }];
 async function save(c, patch, t, note) {
