@@ -13,7 +13,7 @@ export async function cardData(p, num) {
   const role = stu ? "طالب" + (p.grade ? "، الصف " + p.grade : "") : (p.roles || []).map(k => ROLES[k]?.[0]).concat(mine.length ? "مشرف" : []).filter(Boolean).join("، ") || "مشرف", j = /^(\d{4})-(\d\d)/.exec(p.joined || "");
   return { num, name: p.name, role, rows: [sec && ["الشعبة", sec.name], sec?.supNames && ["المشرف", sec.supNames], mine.length && [mine.length > 1 ? "الشعب" : "الشعبة", mine.map(s => s.name).join("، "), 1], term && ["الفصل", term.name.replace(/^الفصل /, "")], j && ["عضو منذ", `${+j[2]}/${j[1]}`]].filter(Boolean) };
 }
-export const cardHTML = d => `<div class="mc" role="img" aria-label="بطاقة ${esc(d.name)}، الرقم ${d.num}">${ENG}${ENG}<i class="mch"></i><img src="mark-cream.svg" alt=""><p class="mcc">نادي لقمان التربوي</p><div class="mcn"><b>${esc(d.name)}</b><span>${esc(d.role)}</span></div><div class="mcf"><div class="mci"><small>رقمك في نادي لقمان</small><b><bdi>${d.num}</bdi></b></div>${d.rows.map(([a, b, w]) => `<div ${w ? 'class="w"' : ""}><small>${a}</small><b>${esc(b)}</b></div>`).join("")}</div></div>`;
+export const cardHTML = d => `<div class="mc" role="img" aria-label="بطاقة ${esc(d.name)}، الرقم ${d.num}">${ENG}${ENG}<i class="mch"></i><img src="mark-cream.svg" alt=""><p class="mcc">نادي لقمان التربوي</p><div class="mcn"><b>${esc(d.name)}</b><span>${esc(d.role)}</span></div><div class="mcf"><div class="mci"><small>رقمك في نادي لقمان التربوي</small><b><bdi>${d.num}</bdi></b></div>${d.rows.map(([a, b, w]) => `<div ${w ? 'class="w"' : ""}><small>${a}</small><b>${esc(b)}</b></div>`).join("")}</div></div>`;
 
 // ---------- الصورة المحفوظة ----------
 export async function cardImage(d) {
@@ -36,7 +36,7 @@ export async function cardImage(d) {
   x.direction = "rtl"; x.textAlign = "center"; x.fillStyle = "#fff4ee"; F(600, 15); x.fillText("نادي لقمان التربوي", W / 2, S1(184));
   let q = 184 + (T - 184 - (N.length * 31 + R.length * 21 + 18)) / 2; F(700, 22); N.forEach((t, i) => x.fillText(t, W / 2, S1(q + 23 + i * 31))); q += N.length * 31 + 7;
   F(600, 14); const pw = Math.max(...R.map(t => x.measureText(t).width)) + S1(28), ph = R.length * 21 + 7; x.fillStyle = "#fff4ee2b"; x.beginPath(); x.roundRect((W - pw) / 2, S1(q), pw, S1(ph), S1(Math.min(15, ph / 2))); x.fill(); x.fillStyle = "#fff4ee"; R.forEach((t, i) => x.fillText(t, W / 2, S1(q + 19 + i * 21)));
-  x.fillStyle = "#fff4ee"; x.fillRect(0, S1(T), W, S1(foot)); x.fillStyle = "#1f4d40"; x.textAlign = "right"; F(400, 14); x.globalAlpha = 0.85; x.fillText("رقمك في نادي لقمان", S1(282), S1(T + 35)); x.globalAlpha = 1;
+  x.fillStyle = "#fff4ee"; x.fillRect(0, S1(T), W, S1(foot)); x.fillStyle = "#1f4d40"; x.textAlign = "right"; F(400, 14); x.globalAlpha = 0.85; x.fillText("رقمك في نادي لقمان التربوي", S1(282), S1(T + 35)); x.globalAlpha = 1;
   x.save(); x.direction = "ltr"; x.textAlign = "left"; F(700, 29); if ("letterSpacing" in x) x.letterSpacing = "10px"; x.fillText(d.num, S1(18), S1(T + 40)); x.restore(); x.globalAlpha = 0.2; x.fillRect(S1(18), S1(T + 53), S1(264), 3); x.globalAlpha = 1;
   x.direction = "rtl"; x.textAlign = "right"; for (const o of cells) { const Y = T + 62 + o.y; x.globalAlpha = 0.85; F(400, 12.5); x.fillText(o.a, S1(o.X), S1(Y + 14)); x.globalAlpha = 1; F(700, 15); o.L.forEach((t, i) => x.fillText(t, S1(o.X), S1(Y + 34 + i * 21))); }
   // للحفظ: البطاقة وحدها، وزواياها وفتحة التعليق شفافة. وللمشاركة: على خلفية فاتحة، لأن بعض تطبيقات المراسلة يلوّن الشفاف

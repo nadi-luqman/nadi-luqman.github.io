@@ -113,7 +113,7 @@ export async function drawSide(force) {
       ? [["", [it("home", "home", "الرئيسية"), it("rec", "rec", "سجلي"), ...(S.term && S.term.comps !== false ? [it("comps", "trophy", "المسابقات")] : []), it("acts", "star", "الأنشطة"), it("ann", "ann", "الإعلانات"), it("msg", "notes", "ملاحظاتي للنادي"), it("me", "user", "حسابي")]]]
       : SIDE.f(true).then(g => [["", [it("home", "home", "الرئيسية")]], ...g, ["النادي", [it("acts", "star", "الأنشطة"), it("ann", "ann", "الإعلانات")]]]).catch(() => SG || []));
     SG = G;
-    const html = `<a class="sl" href="#home"><img src="logo.svg" alt=""><b>نادي لقمان<small>التربوي</small></b></a><nav>${G.map(([t, l]) => (t ? `<section><h2>${t}</h2>${l.map(line).join("")}</section>` : `<section>${l.map(line).join("")}</section>`)).join("")}</nav>`;
+    const html = `<a class="sl" href="#home"><img src="logo.svg" alt=""><b>نادي لقمان التربوي</b></a><nav>${G.map(([t, l]) => (t ? `<section><h2>${t}</h2>${l.map(line).join("")}</section>` : `<section>${l.map(line).join("")}</section>`)).join("")}</nav>`;
     if (n.dataset.v !== html) { const y = $("nav", n)?.scrollTop || 0; n.dataset.v = html; n.innerHTML = html; $("nav", n).scrollTop = y; }
   }
   let h = location.hash.slice(1) || "home", on = null;
@@ -158,7 +158,7 @@ export async function render(quiet, isBack) {
   let H = [P.title, ""];
   const head = () => {
     const [t, s] = H;
-    $("#top").innerHTML = `${root ? "" : `<button class="ib" id="bk" aria-label="رجوع"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>`}<button class="lgb" id="lg" aria-label="الرئيسية"><img src="logo.svg" alt="شعار نادي لقمان"></button><h1>${esc(t)}${s ? `<small>${esc(s)}</small>` : ""}</h1><button class="av" id="av" aria-haspopup="menu" aria-expanded="false" aria-label="حسابك">${esc(initial())}</button>`;
+    $("#top").innerHTML = `${root ? "" : `<button class="ib" id="bk" aria-label="رجوع"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>`}<button class="lgb" id="lg" aria-label="الرئيسية"><img src="logo.svg" alt="شعار نادي لقمان التربوي"></button><h1>${esc(t)}${s ? `<small>${esc(s)}</small>` : ""}</h1><button class="av" id="av" aria-haspopup="menu" aria-expanded="false" aria-label="حسابك">${esc(initial())}</button>`;
     $("#lg").onclick = () => go("home");
     if (!root) $("#bk").onclick = back;
   };

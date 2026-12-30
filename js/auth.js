@@ -25,8 +25,8 @@ const WD = matchMedia("(min-width:1000px)");
 const F = L => `<div class="fs">${L.map(field).join("")}</div>`;
 const NID = { k: "nid", l: "الرقم الوطني أو رقم الوثيقة", req: 1, t: "doc", max: 20 }, DOB = { k: "dob", l: "تاريخ الميلاد", req: 1, t: "dob" };
 const V = {
-  login: { s: [["", () => field({ k: "num", l: "رقمك في نادي لقمان", req: 1, t: "tel", max: 4 }) + `<button type="button" class="fgt" data-v="forgot">نسيت كلمة السر؟</button>` + field({ k: "pw", l: "كلمة السر", t: "password", req: 1 })]], ok: "دخول" },
-  act: { t: "تفعيل الحساب", s: [["بياناتك", () => F([{ k: "num", l: "رقمك في نادي لقمان", req: 1, t: "tel", max: 4 }, { k: "phone", l: "هاتف التواصل", req: 1, t: "tel", max: 20 }, DOB, NID])], ["كلمة السر", () => field({ k: "pw", l: "كلمة سر جديدة", req: 1, t: "password" }) + rules + field({ k: "pw2", l: "تأكيد كلمة السر", req: 1, t: "password" })]], ok: "تفعيل الحساب" },
+  login: { s: [["", () => field({ k: "num", l: "رقمك في نادي لقمان التربوي", req: 1, t: "tel", max: 4 }) + `<button type="button" class="fgt" data-v="forgot">نسيت كلمة السر؟</button>` + field({ k: "pw", l: "كلمة السر", t: "password", req: 1 })]], ok: "دخول" },
+  act: { t: "تفعيل الحساب", s: [["بياناتك", () => F([{ k: "num", l: "رقمك في نادي لقمان التربوي", req: 1, t: "tel", max: 4 }, { k: "phone", l: "هاتف التواصل", req: 1, t: "tel", max: 20 }, DOB, NID])], ["كلمة السر", () => field({ k: "pw", l: "كلمة سر جديدة", req: 1, t: "password" }) + rules + field({ k: "pw2", l: "تأكيد كلمة السر", req: 1, t: "password" })]], ok: "تفعيل الحساب" },
   app: { t: "تسجيل طالب جديد", s: [["الطالب", () => F([{ k: "name", l: "الاسم الرباعي", req: 1, max: 80 }, DOB, { k: "idk", l: "نوع الوثيقة", req: 1, t: "sel", o: IDK, half: 1 }, { k: "nid", l: "رقم الوثيقة", req: 1, t: "doc", max: 20, half: 1 }])], ["المدرسة والسكن", () => F([{ k: "grade", l: "الصف", req: 1, t: "sel", o: [["", "اختر الصف"], ...GRADES] }, { k: "school", l: "المدرسة", req: 1, max: 80 }, { k: "city", l: "مكان السكن", req: 1, max: 80 }])], ["التواصل", () => F([{ k: "phone", l: "هاتف التواصل", req: 1, t: "tel", max: 20 }, { k: "who", l: "لمن هذا الهاتف؟", req: 1, t: "sel", o: ["الأب", "الأم", "الطالب", "غيرهم"] }, { k: "phone2", l: "هاتف الطالب", t: "tel", max: 20 }])]], ok: "إرسال الطلب" },
   st: { t: "متابعة الطلب", s: [["بيانات الطالب", () => F([NID, DOB]) + '<div id="res" aria-live="polite"></div>']], ok: "عرض حالة الطلب" },
 };
@@ -72,7 +72,7 @@ const DO = {
   },
   async st(v) {
     const s = await get("appStatus/" + (await appKey(v.nid, v.dob)));
-    const M = { new: ["warn", "طلبك قيد المراجعة."], wait: ["warn", "طلبك على قائمة الاحتياط. سنتواصل معك عند توفر مكان."], no: ["bad", "نعتذر، لم يُقبل الطلب."], ok: ["ok", `تم القبول. رقمك في نادي لقمان: <b><bdi>${esc(s?.num)}</bdi></b>`] };
+    const M = { new: ["warn", "طلبك قيد المراجعة."], wait: ["warn", "طلبك على قائمة الاحتياط. سنتواصل معك عند توفر مكان."], no: ["bad", "نعتذر، لم يُقبل الطلب."], ok: ["ok", `تم القبول. رقمك في نادي لقمان التربوي: <b><bdi>${esc(s?.num)}</bdi></b>`] };
     $("#res").innerHTML = s ? `<div class="al ${M[s.st][0]} mt"><span>${M[s.st][1]}</span></div>${s.st === "ok" ? '<button type="button" class="btn soft mt" data-v="act">تفعيل الحساب</button>' : ""}` : '<div class="al bad mt">لم نجد طلباً بهذه البيانات.</div>';
   },
 };
@@ -83,7 +83,7 @@ const steps = () => (v === "app" && WD.matches ? [["بيانات الطالب", 
 async function welcome(num) {
   const p = await get("people/" + num).catch(() => null);
   if (!p) return window.__enter(auth.currentUser);
-  title("حسابك جاهز", "تم تفعيل حسابك في نادي لقمان");
+  title("حسابك جاهز", "تم تفعيل حسابك في نادي لقمان التربوي");
   $(".gc").innerHTML = `<div class="gd"><h2>أهلاً ${esc(p.name.split(" ")[0])}</h2><p>هذه بطاقتك في النادي</p>${cardHTML(await cardData(p, num))}<button class="btn" id="ent">الدخول إلى الموقع</button></div>`;
   $("#ent").onclick = () => window.__enter(auth.currentUser);
 }
@@ -109,7 +109,7 @@ function draw() {
     title(P.t, n > 1 ? `الخطوة ${i + 1} من ${n}: ${Q[i][0]}` : Q[i][0]);
     const p = ((i + 1) / n) * 100 + "%", r = $(".pr"); $("b", r).style.width = p; $(".pen", r).style.right = p; r.classList.remove("wr"); void r.offsetWidth; r.classList.add("wr");
   }
-  else title("تسجيل الدخول", "برقمك في نادي لقمان وكلمة السر");
+  else title("تسجيل الدخول", "برقمك في نادي لقمان التربوي وكلمة السر");
   const f = $("form", $(".gc"));
   for (const e of $$("[name]", f)) if (val[e.name]) e.value = val[e.name];
   dobShow(f);

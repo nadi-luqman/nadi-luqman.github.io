@@ -225,8 +225,8 @@ page("person", "ملف العضو", async (r, [num], ctx) => {
 export const sibs = async p => (p?.phone ? (await list("people", where("p9", "==", phone9(p.phone)))).filter(x => x.type === "stu" && x.num !== p.num) : []);
 const site = () => location.origin + location.pathname.replace(/index\.html$/, "");
 export const waWelcome = p => p.type === "staff"
-  ? `السلام عليكم ورحمة الله\nأهلاً بك في نادي لقمان التربوي.\nرقمك في نادي لقمان: ${p.num}\nلتفعيل حسابك:\n1. افتح الرابط: ${site()}\n2. اضغط «فعّل حسابك».\n3. أدخل رقمك وهاتفك وتاريخ ميلادك ورقم وثيقتك، ثم اختر كلمة سر.`
-  : `السلام عليكم ورحمة الله\nأهلاً بكم في نادي لقمان التربوي.\nرقم ${p.name.split(" ")[0]} في نادي لقمان: ${p.num}\nلتفعيل الحساب:\n1. افتحوا الرابط: ${site()}\n2. اضغطوا «فعّل حسابك».\n3. أدخلوا الرقم وهاتف التواصل وتاريخ الميلاد ورقم الوثيقة، ثم اختاروا كلمة سر.\nالحساب نفسه للطالب وأهله.`;
+  ? `السلام عليكم ورحمة الله\nأهلاً بك في نادي لقمان التربوي.\nرقمك في نادي لقمان التربوي: ${p.num}\nلتفعيل حسابك:\n1. افتح الرابط: ${site()}\n2. اضغط «فعّل حسابك».\n3. أدخل رقمك وهاتفك وتاريخ ميلادك ورقم وثيقتك، ثم اختر كلمة سر.`
+  : `السلام عليكم ورحمة الله\nأهلاً بكم في نادي لقمان التربوي.\nرقم ${p.name.split(" ")[0]} في نادي لقمان التربوي: ${p.num}\nلتفعيل الحساب:\n1. افتحوا الرابط: ${site()}\n2. اضغطوا «فعّل حسابك».\n3. أدخلوا الرقم وهاتف التواصل وتاريخ الميلاد ورقم الوثيقة، ثم اختاروا كلمة سر.\nالحساب نفسه للطالب وأهله.`;
 
 // ---------- الطلبات ----------
 let AF = "new";
@@ -243,7 +243,7 @@ page("apps", "طلبات التسجيل", async (r, _, ctx) => {
       await savePerson(num, "stu", a);
       await batch([["del", "apps/" + id], ["set", "appStatus/" + a.key, { st: "ok", num, at: serverTimestamp() }]]);
       toast(`قُبل برقم ${num}`);
-      sheet("قُبل الطالب", `<p>رقم ${esc(a.name)} في نادي لقمان:</p><p class="big"><bdi>${num}</bdi></p><div class="row"><a class="btn" target="_blank" rel="noopener" href="${esc(waLink(a.phone, waWelcome({ name: a.name, num })))}">${ICONS.wa}إرساله للأهل</a></div>`);
+      sheet("قُبل الطالب", `<p>رقم ${esc(a.name)} في نادي لقمان التربوي:</p><p class="big"><bdi>${num}</bdi></p><div class="row"><a class="btn" target="_blank" rel="noopener" href="${esc(waLink(a.phone, waWelcome({ name: a.name, num })))}">${ICONS.wa}إرساله للأهل</a></div>`);
       const keep = $(".mdl"); await ctx.again(); if (keep && !keep.isConnected) document.body.append(keep);
     });
   }));
@@ -292,7 +292,7 @@ page("backup", "النسخ الاحتياطي", async r => {
     if (!f) return toast("اختر ملف النسخة أولاً", true);
     let j; try { j = JSON.parse(await f.text()); } catch {}
     const L = Object.entries(j?.data || {});
-    if (!L.length || !j.data["people/" + S.num]?.roles?.includes("admin")) return toast("هذا الملف ليس نسخة صحيحة من نادي لقمان", true);
+    if (!L.length || !j.data["people/" + S.num]?.roles?.includes("admin")) return toast("هذا الملف ليس نسخة صحيحة من نادي لقمان التربوي", true);
     if (!(await ask(`استعادة ${L.length} سجلاً من نسخة ${dmy(j.at.slice(0, 10))}؟ لا يمكن التراجع عن ذلك.`, "استعادة"))) return;
     busy(b, async () => { const back = v => (v && typeof v === "object" ? (Array.isArray(v) ? v.map(back) : "seconds" in v ? new Timestamp(v.seconds, v.nanoseconds || 0) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, back(x)]))) : v), fid = {};
       // سجلات المشرفين لا تُكتب إلا بسبب، والسبب هنا هو الاستعادة. وسجلات التصحيح نفسها لا تُعدَّل
