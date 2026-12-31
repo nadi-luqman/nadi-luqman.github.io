@@ -6,13 +6,17 @@ import { cardData, cardHTML } from "./card.js";
 import { $, $$, actKey, appKey, emailFor, esc, normId, pad4 } from "./util.js";
 import { busy, check, dobShow, field, toast, vals } from "./ui.js";
 const { HTML, calm, play, done, quick } = window.__st; // اللقطة في stage.js
-const EYE = '<svg viewBox="0 0 24 24"><path d="M2 12s3.500-7 10-7 10 7 10 7-3.500 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+// العين تصف الحالة: مشطوبة والكلمة مخفية، مفتوحة وهي ظاهرة
+const EYE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.500-7 10-7 10 7 10 7-3.500 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE0 = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5.200A10.500 10.500 0 0 1 12 5c6.500 0 10 7 10 7a17.500 17.500 0 0 1-2.700 3.700M6.600 6.600A17 17 0 0 0 2 12s3.500 7 10 7a10 10 0 0 0 5.400-1.600M9.900 9.900a3 3 0 0 0 4.200 4.200M3 3l18 18"/></svg>';
 export const PW = [["8 أحرف أو أكثر", p => p.length >= 8], ["حرف كبير A-Z", p => /[A-Z]/.test(p)], ["حرف صغير a-z", p => /[a-z]/.test(p)], ["رمز خاص !@#$", p => /[^A-Za-z0-9\s]/.test(p)]];
 export function pwFields(r) {
   $$("input[type=password]", r).forEach(i => {
     const w = document.createElement("div"); w.className = "pw"; i.dir = "ltr"; i.replaceWith(w); w.append(i);
-    w.insertAdjacentHTML("beforeend", `<button type="button" aria-label="إظهار كلمة السر">${EYE}</button>`);
-    w.lastChild.onclick = () => (i.type = i.type === "password" ? "text" : "password");
+    w.insertAdjacentHTML("beforeend", '<button type="button"></button>');
+    const b = w.lastChild, on = v => { i.type = v ? "text" : "password"; b.innerHTML = v ? EYE : EYE0; b.setAttribute("aria-label", v ? "إخفاء كلمة السر" : "إظهار كلمة السر"); };
+    b.onpointerdown = e => e.preventDefault(); // تبقى لوحة المفاتيح مفتوحة
+    b.onclick = () => on(i.type === "password"); on(false);
   });
   const u = $(".rules", r), n = r.querySelector('[name="pw"]');
   if (u) n.addEventListener("input", () => [...u.children].forEach((li, k) => li.classList.toggle("ok", PW[k][1](n.value))));
