@@ -1,8 +1,8 @@
 // نقطة البداية: الجلسة، والرئيسية، والإعلانات، والحساب
 import { EmailAuthProvider, onAuthStateChanged, reauthenticateWithCredential, signOut, updatePassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { add, count, auth, clearCache, get, list, record, upd, warm, where, del } from "./fb.js";
+import { add, count, auth, clearCache, get, list, record, upd, warm, where, del, watch } from "./fb.js";
 import { ICONS } from "./icons.js";
-import { dot, go, leave, modeSeg, page, onHash, render, setMode, swap, wide } from "./nav.js";
+import { dirty, dot, go, leave, modeSeg, page, onHash, render, resetNav, setMode, swap, wide } from "./nav.js";
 import { shrink } from "./image.js";
 import "./club.js";
 import "./plan.js";
@@ -119,10 +119,24 @@ function tour() {
 }
 
 // ---------- الجلسة ----------
+// الدور والشعبة يُتابعان ما دام الموقع مفتوحاً: ما تغيّره الإدارة يصل صاحبه فوراً دون إغلاق الموقع
+let UNW = null;
+const ID = p => JSON.stringify([[...(p?.roles || [])].sort(), p?.type, p?.sec || "", p?.name, p?.grade || "", p?.status, p?.phone]);
+const follow = () => { UNW?.(); UNW = watch("people/" + S.num, p => {
+  if (!S.user || ID(p) === ID(S.me)) return;
+  const r = [...(S.me.roles || [])].sort().join() !== [...(p.roles || [])].sort().join();
+  const mv = (S.me.sec || "") !== (p.sec || "");
+  S.me = p; clearCache(); resetNav();
+  // من يكتب الآن لا تُغلق نافذته: تتحدث صفحته عند أول انتقال
+  if (!$(".mdl,.tour") && !dirty() && !/^#(meet|comp)\b/.test(location.hash)) mv && isStu() ? go("home") : render(true); // المنقول لا تبقى أمامه صفحة شعبته السابقة
+  if (r) toast("تحدّثت صلاحياتك");
+}); };
+// بعد غياب طويل: إعدادات النادي والفصل الجاري أيضاً
+const refresh = async () => { clearCache(); const [set, T] = await Promise.all([get("settings/main"), list("terms")].map(p => p.catch(() => undefined))); if (T) S.term = T.find(t => t.st === "open") || null; if (T && set !== undefined) S.set = { ...DEFAULTS, ...set, alerts: { ...DEFAULTS.alerts, ...S.term?.alerts } }; if (!$(".mdl,.tour") && !dirty() && !location.hash.startsWith("#meet")) render(true); };
 async function enter(u) {
   if (window.__act) return;
   LS.s("lq_in", u ? "1" : "0");
-  if (!u) { S.user = null; try { Object.keys(localStorage).filter(k => k.startsWith("lq_w_")).forEach(k => localStorage.removeItem(k)); } catch {} $("#boot")?.remove(); return show(); }
+  if (!u) { UNW?.(); UNW = null; S.user = null; try { Object.keys(localStorage).filter(k => k.startsWith("lq_w_")).forEach(k => localStorage.removeItem(k)); } catch {} $("#boot")?.remove(); return show(); }
   const op = (S.op = opening()), WK = "lq_w_" + u.uid, home = /^#?(home)?$/.test(location.hash);
   let ready = false, dead = false, up = null;
   if (op) $("#boot")?.remove();
@@ -138,7 +152,7 @@ async function enter(u) {
     S.user = u; S.num = a.num;
     S.me = await get("people/" + a.num); if (!T) throw new Error("terms"); S.term = T.find(t => t.st === "open") || null; S.set = { ...DEFAULTS, ...set, alerts: { ...DEFAULTS.alerts, ...S.term?.alerts } };
     $("#boot")?.remove(); if (!op) lift(); $("#app").hidden = false; ready = true;
-    await render(); await S.full?.catch(() => {});
+    follow(); await render(); await S.full?.catch(() => {});
     const seen = stop(); if (home && seen.length) LS.s(WK, JSON.stringify(seen));
     syncAll().catch(() => {});
     if (isStu()) compsDot();
@@ -151,6 +165,6 @@ window.__enter = enter;
 // الأجهزة الضعيفة: بطاقات سادة بالألوان نفسها بدل الزجاج
 if ((navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2 && /Android/.test(navigator.userAgent))) document.documentElement.classList.add("lite");
 addEventListener("hashchange", () => S.user && onHash());
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && S.user && Date.now() - (S.hid || Date.now()) > 300000 && !$(".mdl,.tour")) { clearCache(); if (!location.hash.startsWith("#meet")) render(true); } else S.hid = Date.now(); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && S.user && Date.now() - (S.hid || Date.now()) > 300000 && !$(".mdl,.tour")) refresh(); else S.hid = Date.now(); });
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 onAuthStateChanged(auth, enter);

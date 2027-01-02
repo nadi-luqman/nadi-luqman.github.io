@@ -2,7 +2,7 @@
 import { ICONS } from "./icons.js";
 import { signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { auth } from "./fb.js";
-import { ROLES, S, isStu, roleOf, seeAll } from "./state.js";
+import { ROLES, S, has, isStu, roleOf, seeAll } from "./state.js";
 import { ask } from "./ui.js";
 import { $, $$, esc } from "./util.js";
 export const PAGES = {};
@@ -148,6 +148,10 @@ function tidy(box) {
   for (const e of box.children) getComputedStyle(e).columnSpan === "all" ? end() : e.offsetHeight && g.push(e);
   end();
 }
+// صفحات لأدوار محددة: من فتحها برابط مباشر وليست له يرى رسالة واضحة. والبيانات نفسها تحميها قواعد القاعدة
+const adm = () => has("admin"), staff = () => !isStu(), NEED = { roles: adm, backup: adm, audit: adm, terms: seeAll, reqs: () => seeAll() || has("reg"), rec: isStu, msg: isStu, ...Object.fromEntries(["lead", "reports", "mine", "tks", "qrn", "cps", "mts", "sts", "sec", "hifz", "people"].map(k => [k, staff])) };
+export const dirty = () => !!GUARD?.();
+export const resetNav = () => { SG = null; };
 let tok = 0;
 export async function render(quiet, isBack) {
   mark();
@@ -167,6 +171,7 @@ export async function render(quiet, isBack) {
   // الصفحة القديمة تبقى حتى تجهز الجديدة، ولا يظهر الهيكل إلا إذا تأخرت
   const slow = quiet ? 0 : setTimeout(() => { if (my === tok) { head(); (ms && $(".pl-det", m) ? $(".pl-det", m) : m).innerHTML = '<div class="sk"></div><div class="sk"></div>'; if (!ms) m.className = ""; scrollTo(0, 0); } }, m.firstChild ? 220 : 0);
   try {
+    if (NEED[k] && !NEED[k]()) throw { code: "permission-denied" };
     const box = document.createElement("div");
     box.style.display = "contents";
     const L0 = ms && $(".pl-list", m), same = L0 && L0.dataset.k === ms, [mk, ...ma] = (ms || "").split("/");
@@ -193,7 +198,7 @@ export async function render(quiet, isBack) {
     if (!quiet) { m.style.setProperty("--dx", slide(location.hash.slice(1) || "home", isBack)); m.classList.remove("in"); void m.offsetWidth; m.classList.add("in"); }
   } catch (e) {
     clearTimeout(slow);
-    console.error(e);
+    if (e?.code !== "permission-denied") console.error(e);
     if (my === tok) { head(); m.innerHTML = `<div class="card empty"><i aria-hidden="true"></i><p>${e?.code === "permission-denied" ? "هذه الصفحة ليست ضمن صلاحياتك." : "تعذّر تحميل الصفحة. تأكد من الإنترنت."}</p><button class="btn soft mt" onclick="location.reload()">إعادة المحاولة</button></div>`; }
   }
 }

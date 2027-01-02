@@ -203,7 +203,7 @@ page("people", "الأعضاء", async (r, _, ctx) => {
 });
 page("person", "ملف العضو", async (r, [num], ctx) => {
   const full = seeAll() || has("reg"), PP = get("people/" + num);
-  const [p, q, n, F, sib, cur] = await Promise.all([PP, full ? get("private/" + num) : null, get("numbers/" + num), list("fees", where("num", "==", num)).catch(() => []), PP.then(p => (p.type === "stu" ? sibs(p) : [])),
+  const [p, q, n, F, sib, cur] = await Promise.all([PP, full ? get("private/" + num) : null, get("numbers/" + num), seeAll() || has("finance") ? list("fees", where("num", "==", num)).catch(() => []) : [], PP.then(p => (p.type === "stu" ? sibs(p) : [])),
     PP.then(p => (p.sec && seeAll() ? Promise.all([get(`sections/${p.sec}/st/${num}`), get("sections/" + p.sec), get(`sections/${p.sec}/x/meets`)]) : null))]), stu = p.type === "stu", ed = mgr() || (has("reg") && stu);
   ctx.head(p.name, `الرقم ${num}`);
   const kv = (a, b) => (b ? `<li><div class="gr mut">${a}</div><b class="b"><bdi>${esc(b)}</bdi></b></li>` : "");

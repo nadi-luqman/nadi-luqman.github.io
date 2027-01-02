@@ -56,6 +56,8 @@ export const list = (path, ...q) => {
 // العدد فقط: قراءة واحدة مهما كثرت السجلات
 export const count = (path, ...q) => (note("c", path, q), keep(`#${path}?${q.map(x => x.k).join("&")}`, async () => (await F.getCountFromServer(F.query(F.collection(db, path), ...q.map(x => x.c)))).data().count));
 const done = path => x => (drop(path), x);
+// متابعة مستند واحد: يصل أي تغيير فيه لحظة حفظه
+export const watch = (path, f) => F.onSnapshot(ref(path), d => d.exists() && !d.metadata?.fromCache && f({ id: d.id, ...d.data() }), () => {});
 export const set = (path, v, o) => F.setDoc(ref(path), v, o || {}).then(done(path));
 export const upd = (path, v) => F.updateDoc(ref(path), v).then(done(path));
 export const del = path => F.deleteDoc(ref(path)).then(done(path));
